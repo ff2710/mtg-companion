@@ -81,7 +81,7 @@ const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${s 
 const chev = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 5 5-5 5"/></svg>';
 
 // ---- Navigation: jeder Tab hat seinen eigenen Stapel
-const TABS = [['life', 'Leben', 'heart'], ['js', 'Jumpstart', 'packs']];
+const TABS = [['life', 'Leben', 'heart'], ['js', 'Jumpstart', '']];
 const SEC = ['draft', 'tour', 'packs', 'stat'];   // Bereiche unter Jumpstart, jeder mit eigenem Stapel
 const V = {};                       // V.name(params) -> {title, html, back?, right?, big?}
 const A = {}, I = {};               // Klick- und Eingabe-Aktionen
@@ -97,7 +97,7 @@ function render(anim) {
   p.innerHTML = v.bare ? v.html : `<header class="nav">${back}<b>${st.length > 1 ? esc(v.title) : ''}</b><span>${v.right || ''}</span></header>${st.length > 1 ? '' : `<h1>${esc(v.title)}</h1>`}${v.html}`;
   p.className = ''; if (anim) { void p.offsetWidth; p.className = anim; }
   p.scrollTop = cur.y || 0;
-  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}" class="${(k === 'life') === (tab === 'life') ? 'on' : ''}"${(k === 'life') === (tab === 'life') ? ' aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}" class="${(k === 'life') === (tab === 'life') ? 'on' : ''}"${(k === 'life') === (tab === 'life') ? ' aria-current="page"' : ''}>${i ? ic(i) : '<i class="ss ss-jmp" aria-hidden="true"></i>'}${l}</button>`).join('');
 }
 const keep = () => { top_().y = $('#page').scrollTop; };
 function go(v, o = {}) { keep(); stacks[tab].push({ v, ...o }); closeSheet(); render('push'); }

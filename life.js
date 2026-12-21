@@ -20,6 +20,14 @@ function bgHtml(bg, col) {
 }
 const prof = n => isNamed(n) && LS.prof[key(n)] || null;
 
+// Spielerprofile aus einer Sicherung, nur bekannte Werte; eigene Fotos gibt es auf dem neuen Gerät nicht
+function loadLife(o) {
+  const sf = {}; for (const [k, c] of Object.entries(o.sf || {})) if (/^[\w-]+$/.test(k) && sfOk(c?.u)) sf[k] = { n: String(c.n), a: String(c.a), u: c.u };
+  const bg = b => b === 'scene' || /^pw:\d+$/.test(b) || (/^sf:/.test(b) && sf[b.slice(3)]) || (/^own:/.test(b) && own.includes(b.slice(4))) ? b : 'sym', col = c => CK.includes(c) ? c : 'K';
+  LS.sf = { ...LS.sf, ...sf }; for (const [k, p] of Object.entries(o.prof)) LS.prof[k] = { col: col(p?.col), bg: bg(p?.bg) };
+  if (Array.isArray(o.col)) o.col.slice(0, 4).forEach((c, i) => { LS.col[i] = col(c); }); if (Array.isArray(o.bg)) o.bg.slice(0, 4).forEach((b, i) => { LS.bg[i] = bg(b); }); saveLS();
+}
+
 // ---- Startbildschirm
 V.life = () => {
   const n = LS.n, orb = [...'WUBRG'].map((c, i) => `<i class="orb ${c}" style="--a:${i * 72 - 90}deg">${ms(c.toLowerCase())}</i>`).join('');
