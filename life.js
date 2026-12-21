@@ -1,0 +1,263 @@
+// Startbildschirm und Lebenszähler
+const CK = ['W', 'U', 'B', 'R', 'G', 'K'];
+const CN = { ...COL, K: 'Grau' };
+const LS = Object.assign({ n: 2, start: 20, cmd: false, seat: 'side', col: ['U', 'R', 'G', 'W'], bg: ['sym', 'sym', 'sym', 'sym'], timer: true, prof: {}, sf: {} }, ls.get('lifeset', {}));
+let L = ls.get('game', null);
+const saveGame = () => ls.set('game', L), saveLS = () => ls.set('lifeset', LS);
+const gl = c => ms(c === 'K' ? 'c' : c.toLowerCase());
+
+// ---- Hintergründe: 'sf:id' Commander-Karte, 'sym' Symbol, 'scene' Landschaft, 'pw:0' Planeswalker, 'own:id' eigenes Bild
+const pwUrl = i => PW[i] ? `https://cards.scryfall.io/art_crop/front/${PW[i][1][0]}/${PW[i][1][1]}/${PW[i][1]}.jpg` : '';
+let pwOk = null;                                  // null = noch nicht geprüft
+function pwTest() { if (pwOk !== null) return; if (window.claude) { pwOk = false; return; } const i = new Image(); i.onload = () => { pwOk = true; if (sheetFn) drawSheet(); }; i.onerror = () => { pwOk = false; if (sheetFn) drawSheet(); }; i.src = pwUrl(0); }
+const own = ls.get('imgs', []);
+const sfOk = u => /^https:\/\/cards\.scryfall\.io\//.test(u || '') ? u : '';
+function bgHtml(bg, col) {
+  const wm = `<div class="wm">${gl(col)}</div>`;
+  if (bg === 'scene') return `<div class="bgi sc">${scene(col)}</div>`;
+  let u = ''; if (bg?.startsWith('pw:')) u = pwUrl(+bg.slice(3)); else if (bg?.startsWith('sf:')) u = esc(sfOk(LS.sf[bg.slice(3)]?.u)); else if (bg?.startsWith('own:')) { u = ls.get('img.' + bg.slice(4), ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)) u = ''; }
+  return wm + (u ? `<div class="bgi"><img src="${u}" alt="" onerror="this.parentNode.remove()"></div>` : '');
+}
+const prof = n => isNamed(n) && LS.prof[key(n)] || null;
+
+// ---- Startbildschirm
+V.life = () => {
+  const n = LS.n, orb = [...'WUBRG'].map((c, i) => `<i class="orb ${c}" style="--a:${i * 72 - 90}deg">${ms(c.toLowerCase())}</i>`).join('');
+  return { title: 'Leben', bare: true, html: `<section class="gate" style="--rest:${(n === 4 ? 412 : 344) + (L ? 68 : 0)}px">${hero_()}
+    <div class="portal"><div class="orbs">${orb}</div><button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>Leben</span></button></div></section>
+  <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + p.life).join(' · ')}</span><em>Weiter</em></button>` : ''}
+  <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
+  <div class="pick"><span>Spieler</span>${seg('lset', n, [[2, '2'], [3, '3'], [4, '4']], 'data-f="n"')}</div>
+  <div class="pick"><span>Leben</span>${seg('lset', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40']], 'data-f="start"')}</div>
+  <div class="opts"><button data-a="lcmd" aria-pressed="${LS.cmd}">${ic('C', 22)}Commander</button><button data-a="ltimer" aria-pressed="${LS.timer}">${ic('clock', 22)}Timer</button>${n > 2 ? `<button data-a="lseat" aria-pressed="${LS.seat === 'opp'}">${ic('seat', 22)}Gegenüber</button>` : ''}</div>
+  <button class="btn go" data-a="lstartgo">${L ? 'Neue Partie' : 'Partie starten'}</button></div>` };
+};
+A.lset = d => { LS[d.f] = +d.k; saveLS(); refresh(); };
+A.lseat = () => { LS.seat = LS.seat === 'side' ? 'opp' : 'side'; saveLS(); refresh(); };
+A.ltimer = () => { LS.timer = !LS.timer; saveLS(); refresh(); };
+A.lcmd = () => { LS.cmd = !LS.cmd; if (LS.cmd && LS.start === 20) LS.start = 40; else if (!LS.cmd && LS.start === 40) LS.start = 20; saveLS(); refresh(); };
+A.lcustom = () => sheet('Startleben', () => `<div class="list"><label class="row"><span class="t">Eigener Wert</span><input type="number" inputmode="numeric" id="lstart" data-i="lstart" value="${LS.start}" min="1" max="999"></label></div><div class="btns"><button class="btn" data-a="lcok">Übernehmen</button></div>`);
+A.lcok = () => { closeSheet(); refresh(); };
+I.lstart = v => { const n = Math.round(+v); if (n >= 1 && n <= 999) { LS.start = n; saveLS(); } };
+A.resume = () => openLife();
+A.lstartgo = () => newGame({ names: Array.from({ length: LS.n }, (_, i) => nameOf(i)), start: LS.start, cmd: LS.cmd, col: LS.col, bg: LS.bg });
+
+// Spieler bearbeiten
+const setSlot = (i, o) => { if (o.col) LS.col[i] = o.col; if (o.bg) LS.bg[i] = o.bg; if (isNamed(names[i])) LS.prof[key(names[i])] = { col: LS.col[i], bg: LS.bg[i] }; saveLS(); };
+A.pedit = d => {
+  const i = +d.n; CS = { q: '', res: [], msg: '', i, art: '' }; pwTest();
+  sheet('Spieler ' + (i + 1), () => {
+    const known = allNames().filter(x => !names.slice(0, LS.n).some((y, k) => k !== i && key(y) === key(x)) && key(x) !== key(names[i])).slice(0, 12), T = (k, inner, l, x = '') => `<button class="bgt ${LS.bg[i] === k ? 'on' : ''}" data-a="pbg" data-n="${i}" data-k="${k}" aria-label="${esc(l)}" aria-pressed="${LS.bg[i] === k}"><div class="seat ${LS.col[i]}">${inner}</div><small>${esc(l)}${x}</small></button>`;
+    return `<div class="list"><label class="row"><input type="text" id="pnm" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name"></label></div>
+    ${known.length ? `<div class="chips">${known.map(x => `<button class="chip" data-a="pknown" data-n="${i}" data-k="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '<p class="gf">Mit eigenem Namen zählt die Statistik mit.</p>'}
+    <div class="gh">Farbe</div><div class="cols">${CK.map(c => `<button data-a="pcolr" data-n="${i}" data-k="${c}" aria-label="${CN[c]}" aria-pressed="${LS.col[i] === c}"><span class="pip ${c}">${gl(c)}</span></button>`).join('')}</div>
+    <div class="gh">Hintergrund</div><div class="bgs">${T('sym', bgHtml('sym', LS.col[i]), 'Symbol')}${T('scene', bgHtml('scene', LS.col[i]), 'Landschaft')}${own.map((id, k) => T('own:' + id, bgHtml('own:' + id, LS.col[i]), 'Bild ' + (k + 1))).join('')}<label class="bgt"><div class="seat add">${ic('plus', 34)}</div><small>Eigenes Bild</small><input type="file" accept="image/*" id="pfile" data-n="${i}" hidden></label></div>
+    ${LS.bg[i].startsWith('own:') ? `<div class="btns"><button class="btn sec danger" data-a="pimgdel" data-n="${i}">Dieses Bild entfernen</button></div>` : ''}
+    ${window.claude ? `<div class="gh">Commander und Planeswalker</div><p class="gf" style="padding-top:0">Die Suche nach deinem Commander und ${PW.length} Planeswalker sind eingebaut. Innerhalb von Claude dürfen die Bilder nicht geladen werden, auf einer eigenen Webseite schon.</p>` : `<div class="gh">Commander</div><label class="search">${ic('search', 20)}<input type="search" id="cmdq" data-i="cmdq" value="${esc(CS.q)}" placeholder="Commander suchen, z. B. Atraxa" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Commander suchen"></label><div id="cmdres">${cmdRes()}</div>
+    <div class="gh">Planeswalker</div>${pwOk ? `<div class="bgs">${PW.map((p, k) => T('pw:' + k, `<img src="${pwUrl(k)}" alt="" loading="lazy">`, p[0].split(',')[0], `<br>Illu: ${esc(p[2])}`)).join('')}</div>` : `<p class="gf" style="padding-top:0">${pwOk === null ? 'Bilder werden geladen …' : 'Die Bilder sind gerade nicht erreichbar.'}</p>`}`}`;
+  });
+};
+// Commander-Suche direkt bei Scryfall
+let CS = { q: '', res: [], msg: '', i: 0, art: '' }, csT, csN = 0;
+function cmdRes() {
+  const cur = LS.bg[CS.i]?.startsWith('sf:') ? LS.bg[CS.i].slice(3) : '', sel = cur && LS.sf[cur], l = CS.res.length ? CS.res : sel ? [{ id: cur, ...sel }] : [];
+  return `${CS.msg ? `<p class="gf" style="padding-top:0" role="status">${esc(CS.msg)}</p>` : ''}${l.length ? `<div class="bgs two">${l.map(c => `<button class="bgt ${c.id === cur ? 'on' : ''}" data-a="csel" data-k="${esc(c.id)}" aria-pressed="${c.id === cur}"><div class="seat"><img src="${esc(sfOk(c.u))}" alt="" loading="lazy"></div><small>${esc(c.n)}<br>Illu: ${esc(c.a)}</small></button>`).join('')}</div>` : ''}${sel && CS.art !== sel.n ? `<div class="btns" style="margin-top:12px"><button class="btn sec" data-a="cart">Andere Illustrationen zeigen</button></div>` : ''}`;
+}
+const cmdDraw = () => { const e = $('#cmdres'); if (e) e.innerHTML = cmdRes(); };
+async function cmdFind(q, uniq) {
+  const n = ++csN, get = x => fetch('https://api.scryfall.com/cards/search?order=edhrec&unique=' + uniq + '&q=' + encodeURIComponent(x));
+  CS.msg = 'Suche läuft …'; CS.res = []; cmdDraw();
+  try {
+    let r = await get('is:commander ' + q); if (r.status === 404 && uniq === 'cards') r = await get('is:commander lang:any ' + q);
+    if (n !== csN) return; if (r.status === 404) { CS.msg = 'Kein Commander gefunden.'; return cmdDraw(); } if (!r.ok) throw 0;
+    const j = await r.json(); if (n !== csN) return;
+    CS.res = j.data.map(c => ({ id: c.id, n: c.name.split(' // ')[0], a: c.artist || 'unbekannt', u: c.image_uris?.art_crop || c.card_faces?.[0]?.image_uris?.art_crop })).filter(c => sfOk(c.u)).slice(0, 24); CS.msg = CS.res.length ? '' : 'Kein Commander gefunden.';
+  } catch { if (n !== csN) return; CS.msg = 'Scryfall ist gerade nicht erreichbar.'; }
+  cmdDraw();
+}
+const cmdName = q => 'name:"' + q.replace(/["\\]/g, ' ').trim() + '"';
+I.cmdq = v => { CS.q = v; CS.art = ''; clearTimeout(csT); csN++; if (v.trim().length < 3) { CS.res = []; CS.msg = v.trim() ? 'Mindestens drei Buchstaben.' : ''; return cmdDraw(); } csT = setTimeout(() => cmdFind(cmdName(v), 'cards'), 400); };
+A.csel = d => { const c = CS.res.find(x => x.id === d.k); if (!c) return; LS.sf[c.id] = { n: c.n, a: c.a, u: c.u }; setSlot(CS.i, { bg: 'sf:' + c.id }); const used = new Set([...LS.bg, ...Object.values(LS.prof).map(p => p.bg), ...(L?.p.map(p => p.bg) || [])]); for (const k in LS.sf) if (!used.has('sf:' + k)) delete LS.sf[k]; saveLS(); refresh(); };
+A.cart = () => { const s = LS.sf[LS.bg[CS.i].slice(3)]; CS.art = s.n; cmdFind('!"' + s.n.replace(/"/g, '') + '"', 'art'); };
+A.pcolr = d => { setSlot(+d.n, { col: d.k }); refresh(); };
+A.pbg = d => { setSlot(+d.n, { bg: d.k }); refresh(); };
+A.pknown = d => { const i = +d.n; names[i] = d.k; saveNames(); const p = prof(d.k); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); } refresh(); };
+A.pimgdel = d => { const i = +d.n, id = LS.bg[i].slice(4); own.splice(own.indexOf(id), 1); ls.set('imgs', own); try { localStorage.removeItem('mtgc.img.' + id); } catch { } LS.bg = LS.bg.map(b => b === 'own:' + id ? 'sym' : b); for (const k in LS.prof) if (LS.prof[k].bg === 'own:' + id) LS.prof[k].bg = 'sym'; saveLS(); refresh(); };
+document.addEventListener('change', async e => {
+  if (e.target.id === 'pnm') { const i = +e.target.dataset.n, p = prof(names[i]); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); setTimeout(refresh, 250); } else setSlot(i, {}); }
+  if (e.target.id !== 'pfile' || !e.target.files[0]) return;
+  const n = +e.target.dataset.n, u = URL.createObjectURL(e.target.files[0]), im = new Image();
+  im.onload = () => {
+    const f = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * f; c.height = im.height * f; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    const id = uid(), data = c.toDataURL('image/jpeg', .74); ls.set('img.' + id, data);
+    if (ls.get('img.' + id, '') !== data) return toast('Der Speicher ist voll. Entferne zuerst ein anderes Bild.');
+    own.push(id); ls.set('imgs', own); setSlot(n, { bg: 'own:' + id }); refresh();
+  };
+  im.onerror = () => { URL.revokeObjectURL(u); toast('Dieses Bild konnte nicht gelesen werden.'); }; im.src = u;
+});
+const _close = closeSheet; closeSheet = () => { const was = !!sheetFn; _close(); if (was && ready && tab === 'life' && stacks.life.length === 1 && !$('#life').classList.contains('open')) { keep(); render(); } }; A.close = () => closeSheet();
+
+// ---- Partie
+function newGame(o) {
+  L = { id: uid(), at: Date.now(), p: o.names.map((name, i) => ({ name, col: o.col[i], bg: o.bg?.[i] || prof(name)?.bg || 'sym', life: o.start, cmd: {}, pk: o.pk?.[i] || [], ms: 0, tn: 0 })), start: o.start, cmd: o.cmd, seat: LS.seat, timer: LS.timer, turn: null, cur: 0, pause: false, first: null, log: [], match: o.match || null, draft: o.draft || null, fresh: true, asked: false };
+  saveGame(); closeSheet(); openLife();
+}
+const lost = p => p.life <= 0 || Object.values(p.cmd).some(x => x >= 21);
+
+// Display wach halten: Wake Lock, sonst ein stiller Mini-Clip in Dauerschleife
+let wake = null, wakeV = null, wakeOk = false;
+async function wakeOn() {
+  if (!$('#life').classList.contains('open') || document.hidden) return;
+  try { if (navigator.wakeLock) { if (!wake || wake.released) wake = await navigator.wakeLock.request('screen'); wakeOk = true; if (!$('#life').classList.contains('open')) wakeOff(); return; } } catch { }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; wakeV ||= Object.assign(document.createElement('video'), { src: 'wach.mp4', loop: true, playsInline: true }); wakeV.setAttribute('playsinline', ''); wakeV.style.cssText = 'position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-events:none'; if (!wakeV.isConnected) document.body.append(wakeV); await wakeV.play(); wakeOk = true; } catch { wakeOk = false; }
+}
+function wakeOff() { try { wake?.release(); } catch { } wake = null; wakeV?.pause(); wakeOk = false; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeOn(); });
+
+function openLife() {
+  const n = L.p.length, side = n > 2 && L.seat === 'side', el = $('#life');
+  const rot = n === 2 ? [180, 0] : side ? (n === 3 ? [90, -90, 0] : [90, -90, 90, -90]) : (n === 3 ? [180, 180, 0] : [180, 180, 0, 0]);
+  const tpl = n === 2 ? '1fr 1fr / minmax(0,1fr)' : n === 3 ? '1.25fr 1fr / minmax(0,1fr) minmax(0,1fr)' : '1fr 1fr / minmax(0,1fr) minmax(0,1fr)', wide = i => n === 3 && i === 2 ? 'grid-column:1/3;' : '';
+  el.style.gridTemplate = tpl; el.style.setProperty('--hy', n === 3 ? 'calc(var(--st) + (100% - var(--st)) * .555)' : 'calc(50% + var(--st) / 2)');
+  el.innerHTML = L.p.map((p, i) => {
+    const board = !L.cmd ? '' : L.p.map((q, j) => j === i ? `<div class="ct me" style="${wide(i)}"><div class="tin"><div class="mb">${esc(p.name)}</div></div></div>` : `<div class="ct ${q.col}" style="${wide(j)}"><div class="tin"><button class="z mi" data-z="cmd" data-j="${j}" data-d="-1" aria-label="Weniger Schaden von ${esc(q.name)}"><span>−</span></button><button class="z pu" data-z="cmd" data-j="${j}" data-d="1" aria-label="Mehr Schaden von ${esc(q.name)}"><span>+</span></button><div class="cq">${esc(q.name)}</div><div class="cn" data-v="cmd" data-j="${j}"></div></div></div>`).join('');
+    return `<section class="pl ${p.col} ${Math.abs(rot[i]) === 90 ? 'side' : ''} ${p.bg !== 'sym' ? 'pic' : ''}" data-p="${i}" style="${wide(i)}--rot:${rot[i]}deg"><div class="in">${bgHtml(p.bg, p.col)}
+    <button class="z mi" data-z="life" data-d="-1" aria-label="${esc(p.name)}: Leben minus 1"><span>−</span></button><button class="z pu" data-z="life" data-d="1" aria-label="${esc(p.name)}: Leben plus 1"><span>+</span></button>
+    <div class="nm">${esc(p.name)}</div><div class="dl"></div><div class="num" aria-live="polite"></div>
+    <button class="tm" data-a="turn" data-n="${i}"></button>
+    ${L.cmd ? `<button class="cb" data-a="cmopen" data-n="${i}" aria-label="Commander-Schaden an ${esc(p.name)}"><span class="cbs"></span><i class="bigc">${ic('C', 22)}</i></button>` : ''}<div class="flash"></div></div>
+    ${L.cmd ? `<div class="cm"><div class="cg" style="grid-template:${tpl}">${board}</div><button class="cx" data-a="cmclose" data-n="${i}" style="top:${n === 3 ? 55.5 : 50}%" aria-label="Fertig">${ic('check', 24)}</button></div>` : ''}</section>`;
+  }).join('') + `<div id="hub"><button data-a="roll" class="${L.fresh ? 'hot' : ''}" aria-label="Zufällig auslosen, wer anfängt">${ic('dice')}</button><button data-a="lmenu" aria-label="Menü">${ic('menu')}</button></div>`;
+  el.classList.add('open'); L.p.forEach((_, i) => drawP(i)); drawT(); wakeOn();
+}
+function closeLife() { $('#life').classList.remove('open'); wakeOff(); saveGame(); refresh(); }
+const pel = i => $(`#life [data-p="${i}"]`);
+function drawP(i) {
+  const e = pel(i), p = L.p[i]; if (!e) return;
+  const r = e.getBoundingClientRect(), s = e.classList.contains('side'), w = s ? r.height : r.width, h = s ? r.width : r.height, len = String(p.life).length;
+  e.style.setProperty('--fs', Math.round(Math.min(h * .58, w / (len * .62 + 1.1), 210)) + 'px');
+  $('.num', e).textContent = p.life; e.classList.toggle('dead', lost(p)); e.classList.toggle('first', L.first === i);
+  if (L.cmd) $('.cbs', e).innerHTML = L.p.map((q, j) => p.cmd[j] ? `<i class="${q.col}">${p.cmd[j]}</i>` : '').join('');
+  e.querySelectorAll('[data-v]').forEach(b => { const v = p.cmd[b.dataset.j] || 0; b.textContent = v; b.classList.toggle('kill', v >= 21); });
+}
+const dT = {}, dV = {};
+function change(i, k, j, d) {
+  const p = L.p[i];
+  if (k === 'life') p.life += d;
+  else { const o = p.cmd[j] || 0; d = Math.max(-o, d); if (!d) return; p.cmd[j] = o + d; p.life -= d; }
+  const now = Date.now(), l = L.log.at(-1);
+  if (l && l.i === i && l.k === k && l.j === j && now - l.t < 1500) { l.d += d; l.t = now; if (!l.d) L.log.pop(); } else L.log.push({ i, k, j, d, t: now });
+  if (L.log.length > 300) L.log.shift();
+  if (L.fresh) { L.fresh = false; $('#hub .hot')?.classList.remove('hot'); }
+  { dV[i] = (dV[i] || 0) + (k === 'cmd' ? -d : d); const e = $('.dl', pel(i)); e.textContent = (dV[i] > 0 ? '+' : '') + (dV[i] + '').replace('-', '−'); e.classList.toggle('on', dV[i] !== 0); clearTimeout(dT[i]); dT[i] = setTimeout(() => { dV[i] = 0; e.classList.remove('on'); }, 1600); }
+  drawP(i); saveGame(); checkEnd();
+}
+let endT; function checkEnd() {
+  clearTimeout(endT); const a = L.p.map((p, i) => i).filter(i => !lost(L.p[i]));
+  if (a.length !== 1) { L.asked = false; return; } if (L.asked) return;
+  endT = setTimeout(() => { if (!L || !$('#life').classList.contains('open')) return; L.asked = true; L.p.forEach((_, i) => $('.cm', pel(i))?.classList.remove('on')); saveGame(); winSheet(a[0]); }, 1500);
+}
+{ // Tippen = 1, Halten = größere Schritte. Mehrere Finger gleichzeitig möglich.
+  const el = $('#life'), P = new Map();
+  const act = (b, m) => change(+b.closest('.pl').dataset.p, b.dataset.z, b.dataset.j || '', +b.dataset.d * m);
+  el.addEventListener('pointerdown', e => {
+    wakeOk || wakeOn();
+    const b = e.target.closest('[data-z]'); if (!b || e.button) return;
+    const s = { b, held: false }; b.classList.add('dn');
+    const big = b.dataset.z === 'life' ? 10 : 5;
+    s.t = setTimeout(function rep() { s.held = true; act(b, big); s.t = setTimeout(rep, 550); }, 520);
+    P.set(e.pointerId, s);
+  });
+  const end = ok => e => { const s = P.get(e.pointerId); if (!s) return; P.delete(e.pointerId); clearTimeout(s.t); s.b.classList.remove('dn'); if (ok && !s.held) act(s.b, 1); };
+  el.addEventListener('pointerup', end(true)); el.addEventListener('pointercancel', end(false));
+  el.addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b && e.detail === 0) act(b, 1); }); // Tastatur
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  addEventListener('resize', () => { if (el.classList.contains('open')) L.p.forEach((_, i) => drawP(i)); });
+}
+A.cmopen = d => $('.cm', pel(d.n)).classList.add('on');
+A.cmclose = d => $('.cm', pel(d.n)).classList.remove('on');
+
+// ---- Zug-Timer: läuft nur, solange der Zähler offen ist
+const mmss = t => { const s = Math.floor(t / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function drawT() { if (!L) return; L.p.forEach((p, i) => { const b = $('.tm', pel(i)); if (!b) return; const me = L.turn === i; b.style.display = L.timer && (me || L.turn === null) && !lost(p) ? '' : 'none'; b.classList.toggle('run', me); b.innerHTML = me ? `${L.pause ? 'II ' : ''}${mmss(L.cur)}` : ic('clock', 18); b.setAttribute('aria-label', me ? 'Zug beenden' : esc(p.name) + ' beginnt den ersten Zug'); }); }
+let tl = 0, ts = 0;
+setInterval(() => { const n = Date.now(), d = n - tl; tl = n; if (!L || !L.timer || L.turn === null || L.pause || d > 3000 || document.hidden || !$('#life').classList.contains('open')) return; L.cur += d; L.p[L.turn].ms += d; drawT(); if (++ts % 10 === 0) saveGame(); }, 1000);
+const ring = () => L.p.length === 4 ? [0, 1, 3, 2] : L.p.map((_, i) => i);
+function startTurn(i) { L.turn = i; L.cur = 0; L.pause = false; L.p[i].tn++; saveGame(); drawT(); }
+A.turn = d => { if (L.pause) { L.pause = false; saveGame(); return drawT(); } const i = +d.n; if (L.turn === null) { if (L.first === null) { L.first = i; L.p.forEach((_, x) => drawP(x)); } return startTurn(i); } const r = ring(); let k = r.indexOf(i); do k = (k + 1) % r.length; while (lost(L.p[r[k]]) && r[k] !== i); startTurn(r[k]); };
+A.tpause = () => { L.pause = !L.pause; saveGame(); drawT(); drawSheet(); };
+A.ttog = () => { L.timer = LS.timer = !L.timer; saveLS(); saveGame(); drawT(); drawSheet(); };
+
+let rolling = false;
+A.roll = () => {
+  if (rolling) return; closeSheet();
+  const live = L.p.map((_, i) => i).filter(i => !lost(L.p[i])), ids = live.length ? live : L.p.map((_, i) => i), win = ids[rnd(ids.length)], rg = ring().filter(i => ids.includes(i));
+  rolling = true; let k = 0; const steps = reduced() ? 0 : rg.length * 4 + rg.indexOf(win);
+  const show = i => L.p.forEach((_, x) => pel(x)?.classList.toggle('hi', x === i));
+  (function step() {
+    if (!L || !pel(0)) { rolling = false; return; }
+    if (k <= steps && steps) { show(rg[k % rg.length]); k++; return setTimeout(step, 60 + 320 * (k / steps) ** 3); }
+    show(-1); rolling = false; L.first = win; L.fresh = false; $('#hub .hot')?.classList.remove('hot'); if (L.timer && L.p.every(p => p.tn < 2)) { L.p.forEach(p => { p.tn = p.ms = 0; }); startTurn(win); } saveGame();
+    L.p.forEach((_, x) => drawP(x)); const f = $('.flash', pel(win)); f.textContent = L.p[win].name + ' fängt an'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 1900);
+  })();
+};
+A.lmenu = () => sheet('Partie', () => `<div class="list">
+  <button class="row act" data-a="undo" ${L.log.length ? '' : 'disabled style="opacity:.4"'}><span class="t">Letzte Änderung zurücknehmen</span></button>
+  <button class="row act" data-a="roll"><span class="t">Auslosen, wer anfängt</span></button><button class="row act" data-a="dice"><span class="t">Würfel und Münze</span>${chev}</button>
+  <button class="row act" data-a="llog"><span class="t">Verlauf</span>${chev}</button></div>
+  <div class="gh">Zug-Timer</div><div class="list">${sw('ttog', L.timer, 'Timer anzeigen', 'Tippe auf die Zeit, um den Zug weiterzugeben')}${L.timer && L.turn !== null ? `<button class="row act" data-a="tpause">${L.pause ? 'Fortsetzen' : 'Pausieren'}</button>` : ''}</div><p class="gf">${wakeOk ? 'Das Display bleibt an, solange der Zähler offen ist.' : 'Dein Browser erlaubt der App nicht, das Display wach zu halten. Stelle die automatische Sperre in den iPhone-Einstellungen höher.'}</p>
+  <div class="gh">Partie beenden</div><div class="list"><button class="row act" data-a="lwin"><span class="t">Ergebnis eintragen</span>${chev}</button>
+  <button class="row act" data-a="lreset"><span class="t">Partie zurücksetzen<small>Von vorn beginnen, ohne Ergebnis einzutragen</small></span></button>
+  <button class="row act" data-a="lexit"><span class="t">Zur Übersicht<small>Die Partie bleibt gespeichert</small></span></button><button class="row danger" data-a="lend"><span class="t">Partie verwerfen</span></button></div>`);
+A.undo = () => {
+  const l = L.log.pop(); if (!l) return; const p = L.p[l.i];
+  if (l.k === 'cmd') { p.cmd[l.j] -= l.d; p.life += l.d; } else p.life -= l.d;
+  drawP(l.i); saveGame(); checkEnd(); closeSheet(); toast('Zurückgenommen');
+};
+A.lreset = () => ask('Partie zurücksetzen?', 'Achtung: Der aktuelle Stand wird gelöscht, mit Commander-Schaden, Verlauf und Zug-Timer. Es wird kein Ergebnis eingetragen. Spieler und Decks bleiben gleich.', 'Stand löschen und neu anfangen', () => newGame({ names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: L.match, draft: L.draft }));
+A.lexit = () => { closeSheet(); closeLife(); };
+A.lend = () => { L = null; saveGame(); closeSheet(); $('#life').classList.remove('open'); wakeOff(); refresh(); };
+A.lwin = () => sheet('Wer hat gewonnen?', () => `<div class="btns">${L.p.map((p, i) => `<button class="btn" data-a="lwon" data-n="${i}">${esc(p.name)}</button>`).join('')}${L.match ? '' : '<button class="btn sec" data-a="lwon" data-n="-1">Unentschieden</button>'}</div>`);
+const winSheet = i => sheet('Partie zu Ende', () => `<div class="won"><span class="pip ${L.p[i].col}">${gl(L.p[i].col)}</span><h2>${esc(L.p[i].name)} gewinnt</h2></div><div class="btns"><button class="btn" data-a="lwon" data-n="${i}">Ergebnis eintragen</button><button class="btn sec" data-a="close">Weiterspielen</button></div>`);
+let rem = null;
+A.lwon = d => {
+  const w = +d.n, m = L.match, tm = { ms: L.p.map(p => Math.round(p.ms / 1000)), tn: L.p.map(p => p.tn) };
+  rem = { names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: m, draft: L.draft };
+  if (m) {
+    const fin = addWin(m, w, tm);
+    if (fin) { L = null; saveGame(); closeSheet(); $('#life').classList.remove('open'); wakeOff(); toTab('tour', [{ v: 'tour' }, { v: 'tournament', id: m.t }]); } else { newGame(rem); toast('Eingetragen. Nächstes Spiel!'); }
+    return;
+  }
+  closeSheet();
+  addLog({ id: 'g' + L.id, at: Date.now(), k: 'g', ns: rem.names, s: rem.names.map((_, i) => +(i === w)), dr: +(w < 0), pk: rem.pk, ...tm });
+  L = null; saveGame(); $('#life').classList.remove('open'); wakeOff(); refresh();
+  sheet(w < 0 ? 'Unentschieden' : rem.names[w] + ' gewinnt', () => `<p class="sub" style="text-align:center;margin:0">${rem.names.some(isNamed) ? 'In der Statistik eingetragen.' : 'Für die Statistik brauchen Spieler eigene Namen.'}</p><div class="btns"><button class="btn" data-a="again">Revanche${rem.pk[0].length ? ' mit denselben Decks' : ''}</button>${rem.draft && S.play.drafts.some(x => x.id === rem.draft) ? '<button class="btn sec" data-a="redeal">Neue Decks auslosen</button>' : ''}<button class="btn sec" data-a="close">Fertig</button></div>`);
+};
+A.again = () => newGame(rem);
+A.redeal = () => { const d = S.play.drafts.find(x => x.id === rem.draft); closeSheet(); redealAs(d); };
+// Würfel und Münze: flach gezeichnet, W6 mit Augen
+let die = { n: 6, v: 6, done: false };
+const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+const DS_ = { // Umriss, Innenkanten, Höhe der Zahl
+  4: ['50,8 95,88 5,88', '', 68], 8: ['50,4 92,50 50,96 8,50', 'M8 50 50 66 92 50M50 4 50 66', 47], 10: ['50,4 94,42 94,58 50,96 6,58 6,42', 'M50 4 24 56 50 70 76 56ZM24 56 6 58M76 56 94 58M50 70 50 96', 50],
+  12: ['50,4 79,13 97,37 97,63 79,87 50,96 21,87 3,63 3,37 21,13', 'M50 23 76 42 66 72 34 72 24 42ZM50 23 50 4M76 42 97 37M66 72 79 87M34 72 21 87M24 42 3 37', 52], 20: ['50,3 92,26 92,74 50,97 8,74 8,26', 'M50 22 78 70 22 70ZM50 22 50 3M50 22 92 26M50 22 8 26M78 70 92 26M78 70 92 74M78 70 50 97M22 70 50 97M22 70 8 74M22 70 8 26', 56]
+};
+const dieSvg = (n, v) => n === 6 ? `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="5" y="5" width="90" height="90" rx="20" fill="#f6f1e7"/>${PIPS[v].map(p => `<circle cx="${26 + (p - 1) % 3 * 24}" cy="${26 + Math.floor((p - 1) / 3) * 24}" r="8.5" fill="#1d1403"/>`).join('')}</svg>`
+  : `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${DS_[n][0]}" fill="#d9bd84" stroke="#d9bd84" stroke-width="5" stroke-linejoin="round"/><path d="${DS_[n][1]}" fill="none" stroke="#a88d57" stroke-width="1.5" stroke-linejoin="round"/><text x="50" y="${DS_[n][2]}" text-anchor="middle" dominant-baseline="central" font-size="${n === 20 || n === 12 ? 25 : 28}" font-weight="700" fill="#1d1403">${v}</text></svg>`;
+const coinHtml = v => `<div class="coin" style="transform:rotateY(${v === 2 ? 180 : 0}deg)"><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#d9bd84"/><circle cx="50" cy="50" r="40" fill="none" stroke="#a88d57" stroke-width="2"/><path d="M27 65 23 36l15 12 12-19 12 19 15-12-4 29zM27 70h46v5H27z" fill="#1d1403"/></svg></div><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#c4a76c"/><circle cx="50" cy="50" r="40" fill="none" stroke="#957a45" stroke-width="2"/><text x="50" y="51" text-anchor="middle" dominant-baseline="central" font-size="50" font-weight="700" fill="#1d1403">1</text></svg></div></div>`;
+const dieTxt = () => !die.done ? '' : die.n === 2 ? (die.v === 1 ? 'Kopf' : 'Zahl') : `${die.v} auf dem W${die.n}`;
+A.dice = () => { clearInterval(dieT); die = { n: 6, v: 6, done: false }; sheet('Würfel und Münze', () => `<div class="throw"><div id="die">${die.n === 2 ? coinHtml(die.v) : dieSvg(die.n, die.v)}</div><p id="dieres" role="status">${dieTxt()}</p></div><div class="btns two" style="margin:0">${[4, 6, 8, 10, 12, 20].map(n => `<button class="btn sec" data-a="throw" data-n="${n}">W${n}</button>`).join('')}</div><div class="btns"><button class="btn" data-a="throw" data-n="2">Münze werfen</button></div>`); };
+let dieT; A.throw = d => {
+  clearInterval(dieT); const n = +d.n, v = rnd(n) + 1, was = die.n === 2 ? die.v : 1, el = $('#die'); if (!el) return;
+  die = { n, v, done: reduced() }; drawSheet(); if (reduced()) return;
+  const e = $('#die'), me = die, fin = () => { if (die !== me) return; me.done = true; const r = $('#dieres'); if (r) r.textContent = dieTxt(); };
+  if (n === 2) {
+    e.animate([{ transform: 'none' }, { transform: 'translateY(-30px) scale(1.06)', easing: 'ease-in' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
+    $('.coin', e).animate([{ transform: `rotateY(${was === 2 ? 180 : 0}deg)` }, { transform: `rotateY(${1440 + (v === 2 ? 180 : 0)}deg)` }], { duration: 900, easing: 'cubic-bezier(.25,.6,.35,1)' }).onfinish = fin; return;
+  }
+  let k = 0; e.innerHTML = dieSvg(n, rnd(n) + 1);
+  e.animate([{ transform: 'translate(-70px,-24px) rotate(-300deg) scale(.8)' }, { transform: 'translate(12px,0) rotate(14deg) scale(1.06)', offset: .75 }, { transform: 'none' }], { duration: 750, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  dieT = setInterval(() => { const x = $('#die'); if (!x || die !== me) return clearInterval(dieT); if (++k < 6) x.innerHTML = dieSvg(n, rnd(n) + 1); else { clearInterval(dieT); x.innerHTML = dieSvg(n, v); fin(); } }, 95);
+};
+A.llog = () => sheet('Verlauf', () => L.log.length ? `<div class="list">${[...L.log].reverse().map(l => { const s = (l.d > 0 ? '+' : '−') + Math.abs(l.d); return `<div class="row"><span class="pip ${L.p[l.i].col}">${gl(L.p[l.i].col)}</span><span class="t">${esc(L.p[l.i].name)}<small>${{ life: 'Leben', cmd: 'Commander-Schaden von ' + esc(L.p[l.j]?.name) }[l.k]} · ${new Date(l.t).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' })}</small></span><b>${s}</b></div>`; }).join('')}</div>` : '<div class="empty">Noch keine Änderungen.</div>');

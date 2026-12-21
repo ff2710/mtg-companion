@@ -1,0 +1,34 @@
+// Gezeichnete Fantasy-Landschaften (eigene Illustrationen, im Browser erzeugt)
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function ridge(seed, y, amp, rough = .55, h = 300, n = 6) {
+  const r = rng(seed); let p = [y + (r() - .5) * amp, y + (r() - .5) * amp], a = amp;
+  for (let k = 0; k < n; k++) { const q = []; for (let i = 0; i < p.length - 1; i++) q.push(p[i], (p[i] + p[i + 1]) / 2 + (r() - .5) * a); q.push(p.at(-1)); p = q; a *= rough; }
+  return { d: `M0 ${h}L` + p.map((v, i) => (i * 400 / (p.length - 1)).toFixed(1) + ' ' + v.toFixed(1)).join('L') + `L400 ${h}Z`, y: x => p[Math.max(0, Math.min(p.length - 1, Math.round(x / 400 * (p.length - 1))))] };
+}
+const firs = (seed, rg, n, s) => { const r = rng(seed); let d = ''; for (let i = 0; i < n; i++) { const x = (i + r()) * 400 / n, h = s * (.6 + r() * .7), y = rg.y(x) + 4, w = h * .2; d += `M${x.toFixed(1)} ${(y - h).toFixed(1)}`; for (let k = 1; k <= 4; k++) { const yy = y - h + h * k / 4; d += `L${(x + w * k / 3).toFixed(1)} ${yy.toFixed(1)}L${(x + w * k / 6).toFixed(1)} ${(yy - 1).toFixed(1)}`; } d += `L${x.toFixed(1)} ${(y + 6).toFixed(1)}`; for (let k = 4; k >= 1; k--) { const yy = y - h + h * k / 4; d += `L${(x - w * k / 6).toFixed(1)} ${(yy - 1).toFixed(1)}L${(x - w * k / 3).toFixed(1)} ${yy.toFixed(1)}`; } d += 'Z'; } return d; };
+const castle = (x, y, s) => { const t = (a, w, h) => `M${x + a * s} ${y}v${-h * s}h${-1.5 * s}v${-3 * s}h${(w + 3) * s}v${3 * s}h${-1.5 * s}v${h * s}zM${x + (a - 2) * s} ${y - (h + 3) * s}l${(w / 2 + 2) * s} ${-(w * 1.7 + 6) * s}l${(w / 2 + 2) * s} ${(w * 1.7 + 6) * s}z`; return t(0, 7, 22) + t(11, 9, 38) + t(24, 6, 28) + t(33, 8, 17) + `M${x} ${y}v${-12 * s}h${41 * s}v${12 * s}z`; };
+const deadTree = (x, y, h, f = 1) => { const p = []; const br = (x, y, a, l, w, k) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; p.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}Q${((x + X) / 2 + 3 * f).toFixed(1)} ${((y + Y) / 2).toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)}" stroke-width="${w.toFixed(1)}"/>`); if (k) { br(X, Y, a - .55 * f, l * .68, w * .62, k - 1); br(X, Y, a + .42 * f, l * .74, w * .62, k - 1); } }; br(x, y, -1.5, h, h * .13, 4); return p.join(''); };
+const stars = (seed, n, y) => { const r = rng(seed); let o = ''; for (let i = 0; i < n; i++) o += `<circle cx="${(r() * 400).toFixed(0)}" cy="${(r() * y).toFixed(0)}" r="${(.4 + r() * .9).toFixed(1)}" opacity="${(.3 + r() * .7).toFixed(1)}"/>`; return `<g fill="#fff">${o}</g>`; };
+const SC = {};
+function scene(c) {
+  if (SC[c]) return SC[c];
+  const S = { W: ['#5b4a78', '#f0a96a', '#ffe9b0'], U: ['#0c2a5c', '#2f86c4', '#bfe9f5'], B: ['#120d1c', '#3b2c50', '#8d7aa0'], R: ['#2a0d1c', '#a92f1c', '#ffb04a'], G: ['#0d3b3a', '#3f8f5c', '#e6efa0'], K: ['#14171f', '#4b5563', '#b9c2cc'] }[c], g = 's' + c;
+  const P = (d, f, o = 1) => `<path d="${d}" fill="${f}" opacity="${o}"/>`;
+  let b = '';
+  if (c === 'W') { const a = ridge(4, 176, 46), m = ridge(9, 205, 26, .45), f = ridge(15, 246, 30, .4); b = `<circle cx="270" cy="142" r="40" fill="#fff6d8"/>` + P(a.d, '#a8705f') + P(castle(76, m.y(96) + 8, 1.75), '#6f4a56') + P(m.d, '#7f5557') + P(f.d, '#4a3247') + P(ridge(22, 276, 16, .4).d, '#2c1f33'); }
+  if (c === 'U') { const isl = (x, y, s) => P(`M${x - 46 * s} ${y}q${46 * s} ${-13 * s} ${92 * s} 0q${-12 * s} ${20 * s} ${-26 * s} ${27 * s}q${-6 * s} ${25 * s} ${-20 * s} ${39 * s}q${-9 * s} ${-19 * s} ${-19 * s} ${-31 * s}q${-19 * s} ${-9 * s} ${-27 * s} ${-35 * s}z`, '#123c66') + P(castle(x - 22 * s, y - 3 * s, 1.05 * s), '#0e3158'); b = `<circle cx="300" cy="78" r="26" fill="#eefaff" opacity=".9"/>` + P(ridge(31, 196, 34).d, '#3c93c4', .7) + isl(120, 120, 1.25) + isl(300, 158, .7) + P('M0 212H400V300H0Z', '#17609b') + [224, 238, 255, 276].map((y, i) => `<path d="M${-20 + i * 13} ${y}q25 ${-6 - i} 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0" fill="none" stroke="#bfe9f5" stroke-width="${1.4 + i * .5}" opacity="${.5 - i * .07}"/>`).join('') + P(ridge(39, 288, 14).d, '#0b2c52'); }
+  if (c === 'B') { const m = ridge(44, 214, 30), f = ridge(47, 256, 22, .5); b = stars(3, 34, 130) + `<path d="M126 53A40 40 0 1 0 155 104A33 33 0 1 1 126 53Z" fill="#e9dff0"/>` + P(ridge(41, 180, 44).d, '#4a3a60') + P(m.d, '#2d2140') + `<ellipse cx="200" cy="226" rx="260" ry="15" fill="#a894bb" opacity=".28"/><g fill="none" stroke="#120c1c" stroke-linecap="round">${deadTree(318, 268, 62)}${deadTree(66, 272, 44, -1)}</g>` + P(f.d, '#150f20') + `<ellipse cx="130" cy="272" rx="200" ry="11" fill="#a894bb" opacity=".2"/>`; }
+  if (c === 'R') { const m = ridge(58, 170, 96, .56), f = ridge(63, 226, 50); b = `<circle cx="205" cy="150" r="58" fill="#ffd27a" opacity=".85"/>` + P(ridge(52, 176, 66).d, '#8b2b22') + P('M96 226L178 84L190 92L203 86L216 96L312 226Z', '#4a1520') + P('M178 84L190 92L203 86L216 96L206 116L212 150L198 128L190 176L186 122L172 138Z', '#ffb04a') + P(m.d, '#5d1a22', .0) + P(f.d, '#31101b') + P(ridge(69, 268, 26).d, '#1b0911'); }
+  if (c === 'G') { const m = ridge(73, 196, 34), n = ridge(77, 232, 26), f = ridge(81, 272, 18); b = `<circle cx="205" cy="112" r="42" fill="#fbffd2" opacity=".85"/>` + P(ridge(71, 168, 50).d, '#5fa873') + P(firs(5, m, 26, 46), '#2f7a55') + P(m.d, '#2f7a55') + P(firs(8, n, 17, 78), '#1b5543') + P(n.d, '#1b5543') + P(firs(12, f, 9, 124), '#0b2f2c') + P(f.d, '#0b2f2c'); }
+  if (c === 'K') { const m = ridge(91, 216, 26); b = stars(8, 30, 150) + P(ridge(88, 180, 50).d, '#59636f') + P('M150 232V120q0-46 50-46t50 46v112h-18V124q0-30-32-30t-32 30v108z', '#2b323c') + `<path d="M168 232V124q0-30 32-30t32 30v108z" fill="#dfe7ee" opacity=".55"/>` + P('M96 236v-74h16v74zM290 236v-58l14 10v48zM60 240v-34h14v34z', '#2b323c') + P(m.d, '#232932') + P(ridge(97, 262, 20).d, '#12151b'); }
+  return SC[c] = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".42" stop-color="${S[1]}"/><stop offset=".72" stop-color="${S[2]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/>${b}</svg>`;
+}
+// Titelbild: Ring mit den fünf Manasymbolen vor dunklen Bergen
+let HERO = '';
+function hero_() {
+  if (HERO) return HERO;
+  const P = (d, f) => `<path d="${d}" fill="${f}"/>`;
+  return HERO = `<svg viewBox="0 0 400 404" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="404" fill="#15121d"/>
+  <circle cx="200" cy="196" r="150" fill="#1b1727"/>${P(ridge(104, 262, 120, .56, 460).d, '#2a2140')}${P(ridge(111, 306, 84, .55, 460).d, '#1f1930')}
+  <circle cx="200" cy="196" r="101" fill="#15121d" stroke="#d9bd84" stroke-width="2"/>${P(ridge(118, 348, 46, .5, 460).d, '#0f0d13')}</svg>`;
+}
