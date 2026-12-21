@@ -35,7 +35,7 @@ const openVars = () => Object.keys(S.col.own).filter(id => P[id]?.open);
 V.packs = () => {
   const own = Object.keys(S.col.own).filter(id => P[id]).length, o = openVars().length;
   return {
-    title: 'Packs', right: `<button data-a="settings" aria-label="Einstellungen">${ic('gear')}</button><button data-a="custom" aria-label="Eigenes Pack anlegen">${ic('plus')}</button>`,
+    title: 'Packs', right: `<button data-a="custom" aria-label="Eigenes Pack anlegen">${ic('plus')}</button>`,
     html: `<p class="sub">${own} im Besitz, ${inPool().length} im Cube, ${Object.keys(S.col.wish).filter(i => P[i]).length} auf der Wunschliste</p>
     <label class="search">${ic('search', 20)}<input type="search" id="pq" data-i="pq" value="${esc(F.q)}" placeholder="Pack oder Karte suchen" autocomplete="off"></label>
     ${seg('pseg', F.seg, [['own', 'Meine'], ['wish', 'Wunschliste'], ['all', 'Alle']])}

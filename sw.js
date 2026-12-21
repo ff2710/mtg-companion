@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien immer frisch laden, ohne Netz aus dem Speicher. Kartenbilder und Schriften bleiben gespeichert.
 const APP = 'mtgc-app-v1', IMG = 'mtgc-bilder-v1';
-const FILES = ['./', 'core.js', 'szene.js', 'walkers.js', 'life.js', 'packs.js', 'draft.js', 'turnier.js', 'statistik.js', 'start.js', 'data.json', 'manifest.webmanifest', 'icon-192.png'];
+const FILES = ['./', 'core.js', 'szene.js', 'walkers.js', 'life.js', 'packs.js', 'draft.js', 'turnier.js', 'statistik.js', 'jumpstart.js', 'start.js', 'data.json', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

@@ -81,27 +81,36 @@ const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${s 
 const chev = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m1.5 1.5 5 5-5 5"/></svg>';
 
 // ---- Navigation: jeder Tab hat seinen eigenen Stapel
-const TABS = [['life', 'Leben', 'heart'], ['draft', 'Draft', 'draft'], ['tour', 'Turnier', 'cup'], ['packs', 'Packs', 'packs'], ['stat', 'Statistik', 'chart']];
+const TABS = [['life', 'Leben', 'heart'], ['js', 'Jumpstart', 'packs']];
+const SEC = ['draft', 'tour', 'packs', 'stat'];   // Bereiche unter Jumpstart, jeder mit eigenem Stapel
 const V = {};                       // V.name(params) -> {title, html, back?, right?, big?}
 const A = {}, I = {};               // Klick- und Eingabe-Aktionen
 let tab = ls.get('tab', 'life'), ready = false;
-if (!TABS.some(t => t[0] === tab)) tab = 'life';
-const stacks = { life: [{ v: 'life' }], draft: [{ v: 'draft' }], tour: [{ v: 'tour' }], packs: [{ v: 'packs' }], stat: [{ v: 'stat' }] };
+if (tab !== 'js' && !SEC.includes(tab)) tab = 'life';
+let lastJs = 'js';
+const stacks = { life: [{ v: 'life' }], draft: [{ v: 'draft' }], tour: [{ v: 'tour' }], packs: [{ v: 'packs' }], stat: [{ v: 'stat' }], js: [{ v: 'js' }] };
 const top_ = () => stacks[tab].at(-1);
 function render(anim) {
+  if (tab !== 'life') lastJs = tab;
   const st = stacks[tab], cur = top_(), p = $('#page'), v = V[cur.v](cur);
-  const back = st.length > 1 ? `<button data-a="back">${ic('back', 22)}${esc(v.back || 'Zurück')}</button>` : '<span></span>';
+  const back = st.length > 1 || SEC.includes(tab) ? `<button data-a="back">${ic('back', 22)}${st.length > 1 ? 'Zurück' : 'Jumpstart'}</button>` : '<span></span>';
   p.innerHTML = v.bare ? v.html : `<header class="nav">${back}<b>${st.length > 1 ? esc(v.title) : ''}</b><span>${v.right || ''}</span></header>${st.length > 1 ? '' : `<h1>${esc(v.title)}</h1>`}${v.html}`;
   p.className = ''; if (anim) { void p.offsetWidth; p.className = anim; }
   p.scrollTop = cur.y || 0;
-  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}" class="${k === tab ? 'on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}" class="${(k === 'life') === (tab === 'life') ? 'on' : ''}"${(k === 'life') === (tab === 'life') ? ' aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('');
 }
 const keep = () => { top_().y = $('#page').scrollTop; };
 function go(v, o = {}) { keep(); stacks[tab].push({ v, ...o }); closeSheet(); render('push'); }
 function toTab(k, stack) { keep(); tab = k; ls.set('tab', k); if (stack) stacks[k] = stack; closeSheet(); render(); }
 function refresh() { if (!ready) return; keep(); render(); if (sheetFn) drawSheet(); }
-A.back = () => { stacks[tab].pop(); render('pop'); };
-A.tab = d => { if (d.k === tab) { if (stacks[tab].length > 1) { stacks[tab].length = 1; stacks[tab][0].y = 0; render('pop'); } else $('#page').scrollTo({ top: 0, behavior: 'smooth' }); } else toTab(d.k); };
+A.back = () => { if (stacks[tab].length > 1) stacks[tab].pop(); else { stacks[tab][0].y = 0; tab = 'js'; ls.set('tab', tab); } render('pop'); };
+A.sec = d => { keep(); tab = d.k; ls.set('tab', tab); stacks[tab].length = 1; stacks[tab][0].y = 0; render('push'); };
+A.tab = d => {
+  if (d.k === 'js' && tab === 'life') return toTab(lastJs);
+  if (d.k === 'js' && tab !== 'js') { tab = 'js'; ls.set('tab', tab); return render('pop'); }
+  if (d.k !== tab) return toTab(d.k);
+  if (stacks[tab].length > 1) { stacks[tab].length = 1; stacks[tab][0].y = 0; render('pop'); } else $('#page').scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 // ---- Sheets
 let sheetFn = null;
