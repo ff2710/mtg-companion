@@ -70,11 +70,15 @@ function startDraft() {
   if (X.mode === 'snake') X.turns = [...t(o, 'pick'), ...t(rev, 'pick')];
   if (X.mode === 'three') X.turns = [...t(o, 'offer'), ...t(rev, 'offer')];
   if (X.mode === 'ban') X.turns = [...t(rev, 'ban'), ...t(o, 'pick'), ...t(rev, 'pick')];
-  offer(); saveX(); go('dplay'); if (X.offer) roll();
+  offer(); saveX(); go(X.mode === 'half' ? 'dhalf' : 'dplay'); if (X.offer || X.mode === 'half') roll();
 }
 function offer() { const t = X.turns[X.step]; X.offer = t?.k === 'offer' ? shuffle(avail(X, t.p)).slice(0, 3) : null; }
 A.dresume = () => go('dplay');
 const deckName = ids => ids.map(i => P[i]?.name || '?').join(' + ');
+
+// Halb Zufall: erst zeigen, wer welches Pack zugelost bekommt
+V.dhalf = () => !X ? { title: 'Draft', html: '<div class="empty">Kein laufender Draft.</div>' } : { title: 'Erstes Pack', html: `<div class="grid">${X.names.map((n, i) => `<div><div class="hn">${esc(n)}</div>${X.taken[i].slice(0, 1).map(k => tile(P[k], 'pack')).join('')}</div>`).join('')}</div><div class="btns cta"><button class="btn" data-a="dhgo">Zweites Pack aussuchen</button></div>` };
+A.dhgo = () => { stacks[tab][stacks[tab].length - 1] = { v: 'dplay' }; render('push'); };
 
 V.dplay = () => {
   if (!X) return { title: 'Draft', html: '<div class="empty">Kein laufender Draft.</div>' };
