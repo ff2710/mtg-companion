@@ -1,8 +1,12 @@
 // Startbildschirm und Lebenszähler
 const CK = ['W', 'U', 'B', 'R', 'G', 'K'];
 const CN = { ...COL, K: 'Grau' };
-const LS = Object.assign({ n: 2, start: 20, cmd: false, seat: 'side', col: ['U', 'R', 'G', 'W'], bg: ['sym', 'sym', 'sym', 'sym'], timer: true, prof: {}, sf: {} }, ls.get('lifeset', {}));
-let L = ls.get('game', null);
+const LS = Object.assign({ n: 2, start: 20, cmd: false, seat: 'side', col: ['U', 'R', 'G', 'W'], bg: ['sym', 'sym', 'sym', 'sym'], timer: true, prof: {}, sf: {}, nm: null, fmt: 'std' }, ls.get('lifeset', {}));
+// Plätze am Tisch: nach jedem Start wieder leer, bekannte Spieler stehen im Spielerfenster zur Auswahl
+function resetSlots() { LS.nm = ['', '', '', '']; LS.col = ['U', 'R', 'G', 'W']; LS.bg = ['sym', 'sym', 'sym', 'sym']; }
+if (!LS.nm) { resetSlots(); LS.fmt = LS.start === 20 && !LS.cmd ? 'std' : LS.start === 40 && LS.cmd ? 'cmd' : 'own'; }
+const pn = i => (LS.nm[i] || '').trim() || 'Spieler ' + (i + 1);
+let L = ls.get('game', null), rem = ls.get('rem', null);
 const saveGame = () => ls.set('game', L), saveLS = () => ls.set('lifeset', LS);
 const gl = c => ms(c === 'K' ? 'c' : c.toLowerCase());
 
@@ -24,39 +28,43 @@ const prof = n => isNamed(n) && LS.prof[key(n)] || null;
 function loadLife(o) {
   const sf = {}; for (const [k, c] of Object.entries(o.sf || {})) if (/^[\w-]+$/.test(k) && sfOk(c?.u)) sf[k] = { n: String(c.n), a: String(c.a), u: c.u };
   const bg = b => b === 'scene' || /^pw:\d+$/.test(b) || (/^sf:/.test(b) && sf[b.slice(3)]) || (/^own:/.test(b) && own.includes(b.slice(4))) ? b : 'sym', col = c => CK.includes(c) ? c : 'K';
-  LS.sf = { ...LS.sf, ...sf }; for (const [k, p] of Object.entries(o.prof)) LS.prof[k] = { col: col(p?.col), bg: bg(p?.bg) };
-  if (Array.isArray(o.col)) o.col.slice(0, 4).forEach((c, i) => { LS.col[i] = col(c); }); if (Array.isArray(o.bg)) o.bg.slice(0, 4).forEach((b, i) => { LS.bg[i] = bg(b); }); saveLS();
+  LS.sf = { ...LS.sf, ...sf }; for (const [k, p] of Object.entries(o.prof)) LS.prof[k] = { n: String(p?.n || k), col: col(p?.col), bg: bg(p?.bg) };
+  saveLS();
 }
 
 // ---- Startbildschirm
 V.life = () => {
   const n = LS.n, orb = [...'WUBRG'].map((c, i) => `<i class="orb ${c}" style="--a:${i * 72 - 90}deg">${ms(c.toLowerCase())}</i>`).join('');
+  const again = !L && rem && rem.names.some(isNamed);
   return { title: 'Leben', bare: true, html: `<section class="gate">${hero_()}
-    <div class="portal"><div class="orbs">${orb}</div><button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>Leben</span></button></div></section>
-  <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + String(p.life).replace('-', '−')).join(' · ')}</span><em>Weiter</em></button>` : ''}
-  <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]} ${LS.bg[i] !== 'sym' ? 'pic' : ''}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
+    <div class="portal">${orb}<button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>${LS.cmd ? 'Commander' : 'Leben'}</span></button></div></section>
+  <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + String(p.life).replace('-', '−')).join(' · ')}</span><em>Weiter</em></button>` : again ? `<button class="cont" data-a="again"><span><b>Letzte Partie</b>${rem.names.map(esc).join(' · ')}</span><em>Revanche</em></button>` : ''}
+  <div class="pick"><span>Format</span>${seg('lfmt', LS.fmt, [['std', 'Standard'], ['cmd', 'Commander'], ['own', 'Eigenes']])}</div>
   <div class="pick"><span>Spieler</span>${seg('lset', n, [[2, '2'], [3, '3'], [4, '4']], 'data-f="n"')}</div>
-  <div class="pick"><span>Leben</span>${seg('lset', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40'], ...([20, 25, 30, 40].includes(LS.start) ? [['x', '…']] : [[LS.start, LS.start]])], 'data-f="start"')}</div>
-  <div class="opts"><button data-a="lcmd" aria-pressed="${LS.cmd}">${ic('C', 22)}Commander</button><button data-a="ltimer" aria-pressed="${LS.timer}">${ic('clock', 22)}Timer</button>${n > 2 ? `<button data-a="lseat" aria-pressed="${LS.seat === 'opp'}">${ic('seat', 22)}Gegenüber</button>` : ''}</div>
-  <button class="btn go" data-a="lstartgo">${L ? 'Neue Partie' : 'Partie starten'}</button></div>` };
+  <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]} ${LS.bg[i] !== 'sym' ? 'pic' : ''}" data-a="pedit" data-n="${i}" aria-label="${esc(pn(i))}, Name und Hintergrund wählen">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(pn(i))}${LS.nm[i].trim() ? '' : '<small>Wer spielt?</small>'}</span></button>`).join('')}</div>
+  <div class="opts"><button data-a="ltimer" aria-pressed="${LS.timer}">${ic('clock', 22)}Zug-Timer</button>${n > 2 ? `<button data-a="lseat" aria-pressed="${LS.seat === 'opp'}">${ic('seat', 22)}Gegenüber</button>` : ''}</div>
+  <button class="btn go" data-a="lstartgo">Partie starten</button></div>` };
 };
-A.lset = d => { if (d.k === 'x' || (d.f === 'start' && ![20, 25, 30, 40].includes(+d.k))) return A.lcustom(); LS[d.f] = +d.k; saveLS(); refresh(); };
+A.lset = d => { LS[d.f] = +d.k; saveLS(); refresh(); };
+A.lfmt = d => { if (d.k === 'own') return A.lcustom(); LS.fmt = d.k; LS.cmd = d.k === 'cmd'; LS.start = LS.cmd ? 40 : 20; saveLS(); refresh(); };
 A.lseat = () => { LS.seat = LS.seat === 'side' ? 'opp' : 'side'; saveLS(); refresh(); };
 A.ltimer = () => { LS.timer = !LS.timer; saveLS(); refresh(); };
-A.lcmd = () => { LS.cmd = !LS.cmd; if (LS.cmd && LS.start === 20) LS.start = 40; else if (!LS.cmd && LS.start === 40) LS.start = 20; saveLS(); refresh(); };
-A.lcustom = () => sheet('Startleben', () => `<div class="list"><label class="row"><span class="t">Eigener Wert</span><input type="number" inputmode="numeric" id="lstart" data-i="lstart" value="${LS.start}" min="1" max="999"></label></div>`);
-I.lstart = v => { const n = Math.round(+v); if (n >= 1 && n <= 999) { LS.start = n; saveLS(); } };
+const fmtOf = () => { LS.fmt = LS.start === 20 && !LS.cmd ? 'std' : LS.start === 40 && LS.cmd ? 'cmd' : 'own'; saveLS(); };
+A.lcmd = () => { LS.cmd = !LS.cmd; fmtOf(); refresh(); };
+A.llife = d => { LS.start = +d.k; fmtOf(); refresh(); };
+A.lcustom = () => sheet('Eigenes Format', () => `<div class="list"><div class="segrow"><span>Startleben</span>${seg('llife', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40']])}</div><label class="row"><span class="t">Anderer Wert</span><input type="number" inputmode="numeric" id="lstart" data-i="lstart" value="${LS.start}" min="1" max="999"></label>${sw('lcmd', LS.cmd, 'Commander-Schaden', 'Zieht automatisch Leben ab')}</div>`);
+I.lstart = v => { const n = Math.round(+v); if (n >= 1 && n <= 999) { LS.start = n; fmtOf(); } };
 A.resume = () => openLife();
-A.lstartgo = () => startGame({ names: Array.from({ length: LS.n }, (_, i) => nameOf(i)), start: LS.start, cmd: LS.cmd, col: LS.col, bg: LS.bg });
+A.lstartgo = () => startGame({ names: Array.from({ length: LS.n }, (_, i) => pn(i)), start: LS.start, cmd: LS.cmd, col: [...LS.col], bg: [...LS.bg], slots: true });
 
 // Spieler bearbeiten
 let live = false;                                  // true = Spieler der laufenden Partie statt Startbildschirm
-const cur = i => live && L ? L.p[i] : { col: LS.col[i], bg: LS.bg[i], name: names[i] };
+const cur = i => live && L ? L.p[i] : { col: LS.col[i], bg: LS.bg[i], name: LS.nm[i] };
 const setSlot = (i, o) => {
   const c = cur(i), v = { col: o.col || c.col, bg: o.bg || c.bg };
-  if (isNamed(c.name)) LS.prof[key(c.name)] = v;
-  const k = live ? names.slice(0, 4).findIndex(n => key(n) === key(c.name)) : i; if (k >= 0) { LS.col[k] = v.col; LS.bg[k] = v.bg; }
-  saveLS(); if (live && L) { Object.assign(L.p[i], v); saveGame(); openLife(); }
+  if (isNamed(c.name)) LS.prof[key(c.name)] = { n: c.name.trim(), ...v };
+  if (live && L) { Object.assign(L.p[i], v); if (rem && !L.match) { rem.col[i] = v.col; rem.bg[i] = v.bg; ls.set('rem', rem); } saveGame(); openLife(); } else { LS.col[i] = v.col; LS.bg[i] = v.bg; }
+  saveLS();
 };
 A.pedit = d => { live = false; editor(+d.n); };
 A.ledit = d => { live = true; editor(+d.n); };
@@ -65,9 +73,8 @@ function editor(i) {
   CS = { q: '', res: [], msg: '', i, art: '' }; pwTest();
   sheet(live ? L.p[i].name : 'Spieler ' + (i + 1), () => {
     const { col, bg } = cur(i);
-    const known = allNames().filter(x => !names.slice(0, LS.n).some((y, k) => k !== i && key(y) === key(x)) && key(x) !== key(names[i])).slice(0, 12), T = (k, inner, l, x = '') => `<button class="bgt ${bg === k ? 'on' : ''}" data-a="pbg" data-n="${i}" data-k="${k}" aria-label="${esc(l)}" aria-pressed="${bg === k}"><div class="seat ${col}">${inner}</div><small>${esc(l)}${x}</small></button>`;
-    return `${live ? '' : `<div class="list"><label class="row"><input type="text" id="pnm" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name"></label></div>
-    ${known.length ? `<div class="chips">${known.map(x => `<button class="chip" data-a="pknown" data-n="${i}" data-k="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '<p class="gf">Mit eigenem Namen zählt die Statistik mit.</p>'}`}
+    const known = live ? [] : allNames().filter(x => !LS.nm.slice(0, LS.n).some((y, k) => k !== i && key(y) === key(x)) && key(x) !== key(LS.nm[i])).slice(0, 12), T = (k, inner, l, x = '') => `<button class="bgt ${bg === k ? 'on' : ''}" data-a="pbg" data-n="${i}" data-k="${k}" aria-label="${esc(l)}" aria-pressed="${bg === k}"><div class="seat ${col}">${inner}</div><small>${esc(l)}${x}</small></button>`;
+    return `${live ? '' : `${known.length ? `<div class="gh" style="padding-top:4px">Bekannte Spieler</div><div class="chips" style="padding:0">${known.map(x => `<button class="chip" data-a="pknown" data-n="${i}" data-k="${esc(x)}"><span class="pip ${prof(x)?.col || 'K'}">${gl(prof(x)?.col || 'K')}</span>${esc(x)}</button>`).join('')}</div><div class="gh">Neuer Name</div>` : ''}<div class="list"><label class="row"><input type="text" id="pnm" data-i="pname" data-n="${i}" value="${esc(LS.nm[i])}" placeholder="Name eingeben" maxlength="18" autocomplete="off" aria-label="Name"></label></div>${known.length ? '' : '<p class="gf">Die App merkt sich Name, Farbe und Hintergrund fürs nächste Mal.</p>'}`}
     <div class="gh">Farbe</div><div class="cols">${CK.map(c => `<button data-a="pcolr" data-n="${i}" data-k="${c}" aria-label="${CN[c]}" aria-pressed="${col === c}"><span class="pip ${c}">${gl(c)}</span></button>`).join('')}</div>
     <div class="gh">Hintergrund</div><div class="bgs">${T('sym', bgHtml('sym', col), 'Symbol')}${T('scene', bgHtml('scene', col), 'Landschaft')}${own.map((id, k) => T('own:' + id, bgHtml('own:' + id, col), 'Bild ' + (k + 1))).join('')}<label class="bgt"><div class="seat add">${ic('plus', 34)}</div><small>Eigenes Bild</small><input type="file" accept="image/*" id="pfile" data-n="${i}" hidden></label></div>
     ${bg.startsWith('own:') ? `<div class="btns"><button class="btn sec danger" data-a="pimgdel" data-n="${i}">Dieses Bild entfernen</button></div>` : ''}
@@ -99,10 +106,11 @@ A.csel = d => { const c = CS.res.find(x => x.id === d.k); if (!c) return; LS.sf[
 A.cart = () => { const s = LS.sf[cur(CS.i).bg.slice(3)]; CS.art = s.n; cmdFind('!"' + s.n.replace(/"/g, '') + '"', 'art'); }
 A.pcolr = d => { setSlot(+d.n, { col: d.k }); refresh(); };
 A.pbg = d => { setSlot(+d.n, { bg: d.k }); refresh(); };
-A.pknown = d => { const i = +d.n; names[i] = d.k; saveNames(); const p = prof(d.k); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); } refresh(); };
+I.pname = (v, d) => { LS.nm[+d.n] = v; saveLS(); };
+A.pknown = d => { const i = +d.n, p = prof(d.k); LS.nm[i] = d.k; if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; } saveLS(); closeSheet(); };
 A.pimgdel = d => { const i = +d.n, id = cur(i).bg.slice(4); own.splice(own.indexOf(id), 1); ls.set('imgs', own); try { localStorage.removeItem('mtgc.img.' + id); } catch { } LS.bg = LS.bg.map(b => b === 'own:' + id ? 'sym' : b); for (const k in LS.prof) if (LS.prof[k].bg === 'own:' + id) LS.prof[k].bg = 'sym'; saveLS(); if (L) { L.p.forEach(p => { if (p.bg === 'own:' + id) p.bg = 'sym'; }); saveGame(); if (live) openLife(); } refresh(); };
 document.addEventListener('change', async e => {
-  if (e.target.id === 'pnm') { const i = +e.target.dataset.n, p = prof(names[i]); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); setTimeout(refresh, 250); } else setSlot(i, {}); }
+  if (e.target.id === 'pnm') { const i = +e.target.dataset.n, p = prof(LS.nm[i]); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); setTimeout(refresh, 250); } else setSlot(i, {}); }
   if (e.target.id !== 'pfile' || !e.target.files[0]) return;
   const n = +e.target.dataset.n, u = URL.createObjectURL(e.target.files[0]), im = new Image();
   im.onload = () => {
@@ -119,9 +127,13 @@ const _close = closeSheet; closeSheet = () => { const was = !!sheetFn; _close();
 // Läuft schon eine Partie, erst nachfragen
 const startGame = o => L?.log.length ? ask('Neue Partie starten?', `Die laufende Partie (${L.p.map(p => p.name + ' ' + p.life).join(', ')}) wird ohne Ergebnis verworfen.`, 'Neu starten', () => newGame(o)) : newGame(o);
 function newGame(o) {
-  L = { id: uid(), at: Date.now(), p: o.names.map((name, i) => ({ name, col: o.col[i], bg: o.bg?.[i] || prof(name)?.bg || 'sym', life: o.start, cmd: {}, pk: o.pk?.[i] || [], ms: 0, tn: 0 })), start: o.start, cmd: o.cmd, seat: LS.seat, timer: LS.timer, turn: null, cur: 0, pause: false, first: null, log: [], match: o.match || null, draft: o.draft || null, fresh: true, asked: false };
+  if (o.slots) { for (let i = 0; i < o.names.length; i++) if (isNamed(o.names[i])) LS.prof[key(o.names[i])] = { n: o.names[i], col: o.col[i], bg: o.bg[i] }; resetSlots(); saveLS(); }
+  L = { id: uid(), at: Date.now(), p: o.names.map((name, i) => ({ name, col: o.col[i], bg: o.bg?.[i] || prof(name)?.bg || 'sym', life: o.start, cmd: {}, pk: o.pk?.[i] || [], ms: 0, tn: 0 })), start: o.start, cmd: o.cmd, seat: LS.seat, timer: LS.timer, turn: null, cur: 0, pause: false, first: null, log: [], match: o.match || null, draft: o.draft || null, js: !!(o.js || o.match), ser: o.ser || null, fresh: true, asked: false };
+  if (!o.match) { rem = { names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: null, draft: L.draft, js: L.js, bo: L.ser?.bo || 1 }; ls.set('rem', rem); }
   saveGame(); closeSheet(); openLife();
 }
+const series = bo => bo === 3 ? { bo: 3, w: [0, 0], ms: [0, 0], tn: [0, 0], id: uid() } : null;
+const wins = i => { const g = L.match && tour(L.match.t)?.rounds[L.match.r]?.[L.match.m], w = L.ser ? L.ser.w : g && tour(L.match.t).bo === 3 ? g.s : null; if (!w) return ''; const n = w[i]; return ` <i class="wn" aria-label="${n} von 2 Spielen gewonnen">${'●'.repeat(Math.min(2, n))}${'○'.repeat(Math.max(0, 2 - n))}</i>`; };
 const lost = p => p.life <= 0 || Object.values(p.cmd).some(x => x >= 21);
 
 // Display wach halten: Wake Lock, sonst ein stiller Mini-Clip in Dauerschleife
@@ -145,7 +157,7 @@ function openLife() {
     const board = !L.cmd ? '' : L.p.map((q, j) => j === i ? `<div class="ct me" style="${wide(i)}"><div class="tin"><div class="mb">${esc(p.name)}</div></div></div>` : `<div class="ct ${q.col} ${q.bg !== 'sym' ? 'pic' : ''}" style="${wide(j)}"><div class="tin">${bgHtml(q.bg, q.col)}<button class="z mi" data-z="cmd" data-j="${j}" data-d="-1" aria-label="Weniger Schaden von ${esc(q.name)}"><span>−</span></button><button class="z pu" data-z="cmd" data-j="${j}" data-d="1" aria-label="Mehr Schaden von ${esc(q.name)}"><span>+</span></button><div class="cq">${esc(q.name)}</div><div class="cn" data-v="cmd" data-j="${j}"></div></div></div>`).join('');
     return `<section class="pl ${p.col} ${Math.abs(rot[i]) === 90 ? 'side' : ''} ${p.bg !== 'sym' ? 'pic' : ''}" data-p="${i}" style="${wide(i)}--rot:${rot[i]}deg"><div class="in">${bgHtml(p.bg, p.col)}
     <button class="z mi" data-z="life" data-d="-1" aria-label="${esc(p.name)}: Leben minus 1"><span>−</span></button><button class="z pu" data-z="life" data-d="1" aria-label="${esc(p.name)}: Leben plus 1"><span>+</span></button>
-    <div class="nm">${esc(p.name)}</div><div class="dl"></div><div class="num" aria-live="polite"></div>
+    <div class="nm">${esc(p.name)}${wins(i)}</div><div class="dl"></div><div class="num" aria-live="polite"></div>
     <button class="tm" data-a="turn" data-n="${i}"></button>
     ${L.cmd ? `<button class="cb" data-a="cmopen" data-n="${i}" aria-label="Commander-Schaden an ${esc(p.name)}"><span class="cbs"></span><i class="bigc">${ic('C', 22)}</i></button>` : ''}<div class="flash"></div></div>
     ${L.cmd ? `<div class="cm r${rot[i] === -90 ? 270 : rot[i]}" role="group" aria-label="Commander-Schaden an ${esc(p.name)}"><div class="in ct_"><b class="ch">Commander-Schaden</b></div><div class="cw"><div class="cg" style="grid-template:${tpl}">${board}</div><button class="cx" data-a="cmclose" data-n="${i}" style="top:${n === 3 ? 55.5 : 50}%" aria-label="Fertig">${ic('check', 24)}</button></div></div>` : ''}</section>`;
@@ -229,7 +241,7 @@ A.lmenu = () => sheet('Partie', () => `<div class="list">
   <button class="row act" data-a="roll"><span class="t">Auslosen, wer anfängt</span></button><button class="row act" data-a="dice"><span class="t">Würfel und Münze</span>${chev}</button>
   <button class="row act" data-a="lbg"><span class="t">Hintergrund ändern</span>${chev}</button><button class="row act" data-a="llog"><span class="t">Verlauf</span>${chev}</button></div>
   <div class="gh">Zug-Timer</div><div class="list">${sw('ttog', L.timer, 'Timer anzeigen', 'Tippe auf die Zeit, um den Zug weiterzugeben')}${L.timer && L.turn !== null ? `<button class="row act" data-a="tpause">${L.pause ? 'Fortsetzen' : 'Pausieren'}</button>` : ''}</div><p class="gf">${wakeOk ? 'Das Display bleibt an, solange der Zähler offen ist.' : 'Dein Browser erlaubt der App nicht, das Display wach zu halten. Stelle die automatische Sperre in den iPhone-Einstellungen höher.'}</p>
-  <div class="gh">Partie beenden</div><div class="list"><button class="row act" data-a="lwin"><span class="t">Ergebnis eintragen</span>${chev}</button>
+  <div class="gh">Partie beenden</div><div class="list"><button class="row act" data-a="lwin"><span class="t">${L.js ? 'Ergebnis eintragen' : 'Partie beenden'}</span>${L.js ? chev : ''}</button>
   <button class="row act" data-a="lreset"><span class="t">Partie zurücksetzen<small>Von vorn beginnen, ohne Ergebnis einzutragen</small></span></button>
   <button class="row act" data-a="lexit"><span class="t">Zur Übersicht<small>Die Partie bleibt gespeichert</small></span></button><button class="row danger" data-a="lend"><span class="t">Partie verwerfen</span></button></div>`);
 A.undo = () => {
@@ -237,27 +249,34 @@ A.undo = () => {
   if (l.k === 'cmd') { p.cmd[l.j] -= l.d; p.life += l.d; } else p.life -= l.d;
   drawP(l.i); saveGame(); checkEnd(); closeSheet(); toast('Zurückgenommen');
 };
-A.lreset = () => ask('Partie zurücksetzen?', 'Achtung: Der Stand wird gelöscht und kein Ergebnis eingetragen. Spieler und Decks bleiben gleich.', 'Zurücksetzen', () => newGame({ names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: L.match, draft: L.draft }));
+A.lreset = () => ask('Partie zurücksetzen?', 'Achtung: Der Stand wird gelöscht und kein Ergebnis eingetragen. Spieler und Decks bleiben gleich.', 'Zurücksetzen', () => newGame({ names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: L.match, draft: L.draft, js: L.js, ser: L.ser }));
 A.lexit = () => { closeSheet(); closeLife(); };
 const endGame = () => { L = null; saveGame(); $('#life').classList.remove('open'); wakeOff(); refresh(); };
 A.lend = () => L.log.length ? ask('Partie verwerfen?', 'Der Stand wird gelöscht und kein Ergebnis eingetragen.', 'Verwerfen', endGame) : (closeSheet(), endGame());
-A.lwin = () => sheet('Wer gewinnt?', () => `<div class="list">${L.p.map((p, i) => `<button class="row" data-a="lwon" data-n="${i}"><span class="pip big ${p.col}">${gl(p.col)}</span><span class="t">${esc(p.name)}</span><span class="r">${String(p.life).replace('-', '−')}</span></button>`).join('')}</div>${L.match ? '' : '<div class="list" style="margin-top:14px"><button class="row act" data-a="lwon" data-n="-1">Unentschieden</button></div>'}`, 'Abbrechen');
-const winSheet = i => sheet('Partie zu Ende', () => `<div class="won"><span class="pip ${L.p[i].col}">${gl(L.p[i].col)}</span><h2>${esc(L.p[i].name)} gewinnt</h2></div><div class="btns"><button class="btn" data-a="lwon" data-n="${i}">Ergebnis eintragen</button><button class="btn sec" data-a="close">Weiterspielen</button></div>`);
-let rem = null;
+A.lwin = () => !L.js ? A.lwon({ n: -2 }) : sheet('Wer gewinnt?', () => `<div class="list">${L.p.map((p, i) => `<button class="row" data-a="lwon" data-n="${i}"><span class="pip big ${p.col}">${gl(p.col)}</span><span class="t">${esc(p.name)}</span><span class="r">${String(p.life).replace('-', '−')}</span></button>`).join('')}</div>${L.match ? '' : '<div class="list" style="margin-top:14px"><button class="row act" data-a="lwon" data-n="-1">Unentschieden</button></div>'}`, 'Abbrechen');
+const winSheet = i => sheet('Partie zu Ende', () => `<div class="won"><span class="pip ${L.p[i].col}">${gl(L.p[i].col)}</span><h2>${esc(L.p[i].name)} gewinnt</h2></div><div class="btns"><button class="btn" data-a="lwon" data-n="${i}">${L.js ? 'Ergebnis eintragen' : 'Partie beenden'}</button><button class="btn sec" data-a="close">Weiterspielen</button></div>`);
 A.lwon = d => {
-  const w = +d.n, m = L.match, tm = { ms: L.p.map(p => Math.round(p.ms / 1000)), tn: L.p.map(p => p.tn) };
+  const w = +d.n, m = L.match, tm = { ms: L.p.map(p => Math.round(p.ms / 1000)), tn: L.p.map(p => p.tn) }, prev = rem;
   rem = { names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: m, draft: L.draft };
   if (m) {
     const fin = addWin(m, w, tm);
     if (fin) { L = null; saveGame(); closeSheet(); $('#life').classList.remove('open'); wakeOff(); toTab('tour', [{ v: 'tour' }, { v: 'tournament', id: m.t }]); } else { newGame(rem); toast('Eingetragen. Nächstes Spiel!'); }
-    return;
+    rem = prev; return;
   }
   closeSheet();
-  addLog({ id: 'g' + L.id, at: Date.now(), k: 'g', ns: rem.names, s: rem.names.map((_, i) => +(i === w)), dr: +(w < 0), pk: rem.pk, ...tm });
+  if (L.js) {
+    const s = L.ser, one = rem.names.map((_, i) => +(i === w));
+    if (s) { // Best of 3: nach jedem Spiel sichern, Unentschieden wird wiederholt
+      if (w >= 0) s.w[w]++; tm.ms.forEach((v, i) => { s.ms[i] += v; s.tn[i] += tm.tn[i]; });
+      if (s.w[0] + s.w[1]) addLog({ id: 'g' + s.id, at: Date.now(), k: 'g', js: 1, ns: rem.names, s: [...s.w], dr: 0, pk: rem.pk, ms: [...s.ms], tn: [...s.tn] });
+      if (Math.max(...s.w) < 2) { newGame({ ...rem, js: true, ser: s }); return toast(w < 0 ? 'Unentschieden, das Spiel wird wiederholt' : `${s.w.join(' : ')} – nächstes Spiel!`); }
+    } else addLog({ id: 'g' + L.id, at: Date.now(), k: 'g', js: 1, ns: rem.names, s: one, dr: +(w < 0), pk: rem.pk, ...tm });
+  }
+  const js = L.js, sc = L.ser ? ' ' + [L.ser.w[w], L.ser.w[1 - w]].join(' : ') : ''; rem = { ...rem, match: null, js, bo: L.ser?.bo || 1 }; ls.set('rem', rem);
   L = null; saveGame(); $('#life').classList.remove('open'); wakeOff(); refresh();
-  sheet(w < 0 ? 'Unentschieden' : rem.names[w] + ' gewinnt', () => `<p class="sub" style="text-align:center;margin:0">${rem.names.some(isNamed) ? 'In der Statistik eingetragen.' : 'Für die Statistik brauchen Spieler eigene Namen.'}</p><div class="btns"><button class="btn" data-a="again">Revanche${rem.pk[0].length ? ' mit denselben Decks' : ''}</button>${rem.draft && S.play.drafts.some(x => x.id === rem.draft) ? '<button class="btn sec" data-a="redeal">Neue Decks auslosen</button>' : ''}<button class="btn sec" data-a="close">Fertig</button></div>`);
+  sheet(w === -2 ? 'Partie beendet' : w < 0 ? 'Unentschieden' : rem.names[w] + ' gewinnt' + sc, () => `${js ? `<p class="sub" style="text-align:center;margin:0">${rem.names.some(isNamed) ? 'In der Statistik eingetragen.' : 'Für die Statistik brauchen Spieler eigene Namen.'}</p>` : ''}<div class="btns"><button class="btn" data-a="again">Revanche${rem.pk[0].length ? ' mit denselben Decks' : ''}</button>${rem.draft && S.play.drafts.some(x => x.id === rem.draft) ? '<button class="btn sec" data-a="redeal">Neue Decks auslosen</button>' : ''}<button class="btn sec" data-a="close">Fertig</button></div>`);
 };
-A.again = () => newGame(rem);
+A.again = () => startGame({ ...rem, ser: series(rem.bo) });
 A.redeal = () => { const d = S.play.drafts.find(x => x.id === rem.draft); closeSheet(); redealAs(d); };
 // Würfel und Münze: flach gezeichnet, W6 mit Augen
 let die = { n: 6, v: 6, done: false };

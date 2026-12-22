@@ -73,6 +73,7 @@ const I_ = {
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   chart: '<path d="M5 20v-7h3.500v7zM10.25 20V5h3.500v15zM15.5 20v-10.500H19V20z"/>', clock: '<circle class="ln" cx="12" cy="13" r="7.5"/><path class="ln" d="M12 9v4.200l2.6 1.600M9.5 3h5"/>', seat: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
   C: '<path d="M17.4 7.1A7.3 7.3 0 1 0 17.4 16.9" stroke-width="3.8" stroke-linecap="butt" fill="none"/>',
+  who: '<circle cx="12" cy="8.5" r="3.7"/><path class="ln" d="M4.8 19.5c.8-3.6 3.5-5.5 7.2-5.5s6.4 1.9 7.2 5.5"/>',
   back: '<path d="M14.5 5 8 12l6.5 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="m5.5 12.5 4.2 4.300L18.5 7.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
   shield: '<path d="M12 3.5 19 6v5.500c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'
@@ -178,7 +179,9 @@ const tile = (p, a, tag = '', st = '') => `<button class="tile" data-a="${a}" da
 // ---- Bausteine
 const sw = (a, on, label, sub, data = '') => `<button class="row" role="switch" aria-checked="${!!on}" data-a="${a}" ${data}><span class="t">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="sw"></span></button>`;
 const seg = (a, cur, opts, data = '') => `<div class="seg">${opts.map(([k, l]) => `<button data-a="${a}" data-k="${k}" ${data} class="${String(k) === String(cur) ? 'on' : ''}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join('')}</div>`;
-const nameRows = (n, extra = () => '') => Array.from({ length: n }, (_, i) => `<div class="row">${extra(i)}<input type="text" id="nm${i}" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name Spieler ${i + 1}"></div>`).join('');
+const nameRows = (n, extra = () => '') => Array.from({ length: n }, (_, i) => `<div class="row">${extra(i)}<input type="text" id="nm${i}" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name Spieler ${i + 1}">${allNames().length ? `<button class="act pk" data-a="nmpick" data-n="${i}" aria-label="Bekannten Spieler für Platz ${i + 1} wählen">${ic('who', 24)}</button>` : ''}</div>`).join('');
+A.nmpick = d => sheet('Spieler ' + (+d.n + 1), () => `<div class="list">${allNames().map(x => `<button class="row" data-a="nmset" data-n="${d.n}" data-k="${esc(x)}">${emb(x)}<span class="t">${esc(x)}</span>${key(x) === key(names[+d.n]) ? `<span class="act">${ic('check', 22)}</span>` : ''}</button>`).join('')}</div>`, 'Abbrechen');
+A.nmset = d => { const i = +d.n, j = names.findIndex((y, k) => k !== i && key(y) === key(d.k)); if (j >= 0) names[j] = isNamed(names[i]) ? names[i] : 'Spieler ' + (j + 1); names[i] = d.k; saveNames(); closeSheet(); refresh(); }; // schon vergeben: Plätze tauschen
 I.name = (v, d) => { names[+d.n] = v; saveNames(); };
 const isNamed = n => !!n?.trim() && !/^spieler\s*\d*$/i.test(n.trim());
 const key = n => n.trim().toLowerCase();

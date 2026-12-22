@@ -7,5 +7,5 @@ V.js = () => {
   ${T('draft', 'U', 'draft', 'Draft', X ? 'Draft läuft, weitermachen' : d ? 'Zuletzt: ' + d.names.map(esc).join(', ') : 'Packs verteilen')}
   ${T('tour', 'R', 'cup', 'Turnier', run ? 'Läuft: ' + run.pl.map(p => esc(p.name)).join(', ') : S.play.tours.length ? `${S.play.tours.length} gespielt` : 'Duell bis acht Spieler')}
   ${T('packs', 'G', 'packs', 'Packs', `${pool.length} im Cube`, `<span class="fan">${cards.map(i => face(P[i])).join('')}</span>`, 'wide')}
-  ${T('stat', 'B', 'chart', 'Statistik', top.length ? '' : 'Siege, Duelle und beste Packs', top.length ? `<span class="tops">${top.map((p, i) => `<span><i>${i + 1}</i><em>${esc(p.n)}</em><b>${pct(p.w, p.g)} %</b></span>`).join('')}</span>` : '', 'wide low')}</div>` };
+  ${T('stat', 'B', 'chart', 'Statistik', top.length ? '' : 'Siege und Duelle', top.length ? `<span class="tops">${top.map((p, i) => `<span><i>${i + 1}</i><em>${esc(p.n)}</em><b>${pct(p.w, p.g)} %</b></span>`).join('')}</span>` : '', 'wide low')}</div>` };
 };

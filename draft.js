@@ -114,14 +114,21 @@ function finishDraft() {
 A.dopen = ({ id }) => go('dres', { id });
 V.dres = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id); if (!d) return { title: 'Ergebnis', html: '<div class="empty">Nicht gefunden.</div>' };
-  return { title: 'Ergebnis', html: `${d.names.map((n, i) => `<div class="gh" style="${i ? '' : 'padding-top:8px'}"><span style="font:700 22px/1.2 var(--disp);color:var(--ink)">${esc(n)}</span></div><div class="grid" style="margin-bottom:10px">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="empty">Gelöschtes Pack</div>').join('')}</div><div class="list"><button class="row act" data-a="split" data-x="${d.taken[i][0]}" data-y="${d.taken[i][1]}">Nach dem Spiel auseinandersortieren</button></div>`).join('')}
-  <div class="btns">${d.names.length <= 4 ? `<button class="btn" data-a="dgame" data-id="${id}">Partie starten</button>` : ''}<button class="btn ${d.names.length <= 4 ? 'sec' : ''}" data-a="tnew" data-id="${id}">Turnier daraus machen</button>${d.mode === 'random' ? `<button class="btn sec" data-a="dagain" data-id="${id}">Neu auslosen</button>` : ''}</div>` };
+  return { title: 'Decks', html: `${d.names.map((n, i) => `<div class="gh" style="${i ? '' : 'padding-top:8px'}"><span style="font:700 22px/1.2 var(--disp);color:var(--ink)">${esc(n)}</span></div><div class="grid" style="margin-bottom:10px">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="empty">Gelöschtes Pack</div>').join('')}</div><div class="list"><button class="row act" data-a="split" data-x="${d.taken[i][0]}" data-y="${d.taken[i][1]}">Nach dem Spiel auseinandersortieren</button></div>`).join('')}
+  ${d.mode === 'random' ? `<div class="btns"><button class="btn sec" data-a="dagain" data-id="${id}">Neu auslosen</button></div>` : ''}<div class="btns cta"><button class="btn" data-a="dplay" data-id="${id}">Losspielen</button></div>` };
 };
 const pair = ids => ids?.length ? `<span class="pair">${ids.map(i => P[i] ? `<span class="mini">${face(P[i])}</span>` : '').join('')}</span>` : '';
 const packCols = d => d.taken.reduce((used, ids, i) => { const c = [...ids.map(k => P[k]?.col || '').join(''), ...CK].find(c => !used.includes(c)); used.push(c); return used; }, []);
-A.dgame = ({ id }) => { const d = S.play.drafts.find(x => x.id === id); startGame({ names: d.names, start: 20, cmd: false, col: packCols(d), pk: d.taken, draft: id }); };
+// Losspielen: Einzelspiel oder Turnier
+A.dplay = ({ id }) => {
+  const n = S.play.drafts.find(x => x.id === id).names.length; if (n > 4) return A.tnew({ id });
+  const o = (a, t, sub, bo) => `<button class="row" data-a="${a}" data-id="${id}" data-bo="${bo || 1}"><span class="t">${t}<small>${sub}</small></span>${chev}</button>`;
+  sheet('Losspielen', () => `<div class="gh">Einzelspiel</div><div class="list">${n === 2 ? o('dgame', 'Best of 1', 'Ein Spiel entscheidet', 1) + o('dgame', 'Best of 3', 'Wer zuerst zwei Spiele gewinnt', 3) : o('dgame', 'Eine Partie', 'Alle ' + n + ' spielen gegeneinander')}</div><div class="gh">Mehrere Runden</div><div class="list">${o('tnew', 'Turnier', n === 2 ? 'Duell über mehrere Runden' : 'Jeder gegen jeden oder K.-o.')}</div>`, 'Abbrechen');
+};
+A.dgame = ({ id, bo }) => { closeSheet(); const d = S.play.drafts.find(x => x.id === id); startGame({ names: d.names, start: 20, cmd: false, col: packCols(d), pk: d.taken, draft: id, js: true, ser: d.names.length === 2 ? series(+bo) : null }); };
 A.dagain = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id), n = d.names.length, o = shuffle([...Array(n).keys()]), x = { ...d, pool: (d.pool || inPool()).filter(i => P[i] && (P[i].set !== 'custom' || S.col.own[i])), bans: [], taken: d.names.map(() => []), old: olds(d.names, d.rep || 0, 'd' + id) };
   if (uniq(x.pool, x.noDup) < n * 2) return toast('Dafür sind nicht mehr genug Packs da.');
   dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0;
 };
+

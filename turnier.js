@@ -16,7 +16,7 @@ V.tour = () => {
   <div class="btns"><button class="btn" data-a="tnew">Neues Turnier</button></div>` };
 };
 A.topen = ({ id }) => go('tournament', { id });
-A.tnew = ({ id }) => { const d = id && S.play.drafts.find(x => x.id === id); TS.draft = d || null; if (d) TS.n = d.names.length; fixFormat(); if (d) toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }]); else go('tsetup'); };
+A.tnew = ({ id }) => { closeSheet(); const d = id && S.play.drafts.find(x => x.id === id); TS.draft = d || null; if (d) TS.n = d.names.length; fixFormat(); if (d) toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }]); else go('tsetup'); };
 const fixFormat = () => { if (TS.n === 2) TS.format = 'duel'; else if (TS.format === 'duel') TS.format = 'rr'; };
 V.tsetup = () => {
   const d = TS.draft, n = TS.n, packs = d || TS.deal, pool = srcPool(), short = !d && TS.deal && uniq(pool, DS.noDup) < n * 2;
