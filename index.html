@@ -115,7 +115,7 @@ svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;str
 .dl{position:absolute;left:0;right:0;top:calc(50% - var(--fs,120px)*.5 - 26px);text-align:center;font-size:22px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s}.dl.on{opacity:1}
 .nm{position:absolute;top:12px;left:0;right:0;text-align:center;font:600 16px/1.2 var(--disp);pointer-events:none;padding:0 64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl:not(.side) .nm{text-align:left;padding:4px calc(50% + 64px) 0 20px}.side .dl{left:auto;right:58px;top:calc(50% - 14px)}
-.bgi{position:absolute;inset:0;overflow:hidden}.bgi img,.bgi svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bgi::after{content:"";position:absolute;inset:0;background:#0006}
+.bgi{position:absolute;inset:-1px;overflow:hidden}.bgi img,.bgi svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bgi::after{content:"";position:absolute;inset:0;background:#0006}
 .pl.pic{--k:#fff}
 .bigc{font:700 21px/1 var(--disp);width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px currentColor;flex:none}
 .cb{position:absolute;right:8px;bottom:6px;z-index:2;min-width:48px;height:48px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 8px;opacity:.85}
@@ -126,6 +126,7 @@ svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;str
 .flash{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--k,#fff);color:var(--c);font:700 36px/1.1 var(--disp);z-index:4;pointer-events:none;text-align:center}.flash.on{display:flex}
 .cm{position:absolute;inset:0;z-index:3;background:#0c0a10;padding:5px;display:none}.cm.on{display:block;animation:pop2 .2s ease-out}@keyframes pop2{from{opacity:0;transform:scale(.9)}}
 .cg{width:100%;height:100%;display:grid;gap:5px}.ct{container-type:size;position:relative;overflow:hidden;border-radius:24px;background:var(--c);color:var(--k,#fff)}.ct.me{background:#211d29;color:#fff}
+.pl:not(.side) .cq{text-align:left;padding:3px 50% 0 16px}.ct.pic{--k:#fff}.ct .wm i{font-size:min(105cqw,105cqh)}
 .tin{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%) rotate(var(--rot))}.side .tin{width:100cqh;height:100cqw}
 .ct .z{font-size:30px}.ct .z.mi{padding-left:14px}.ct .z.pu{padding-right:14px}.cn{position:absolute;inset:14px 0 0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:700 min(58cqmin,64px)/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}.cn.kill{color:#fff;text-decoration:underline 4px #ff5a48}
 .cq{position:absolute;top:7px;left:0;right:0;text-align:center;font:600 13px/1.2 var(--disp);pointer-events:none;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -168,7 +169,7 @@ svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;str
 .pairbig{display:flex;justify-content:center}.pairbig .face{width:62%;flex:none;transform:rotate(-5deg)}.pairbig .face+.face{margin-left:-28%;transform:rotate(6deg)}.duel.sm .pairbig .face{width:50%}
 .rdp{display:grid;grid-template-columns:42% 1fr;gap:14px;align-items:center}.rdp .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rdp.neu .two{opacity:.45}.rdc p{font-size:14px;color:var(--dim);padding:8px 4px 0}.rdc .btn{min-height:44px;margin-top:8px;font-size:15px}
 .tile.sel .face{box-shadow:0 0 0 3px var(--fill)}.wait{opacity:.5}.vs small{display:block;font-size:13px;font-weight:400;color:var(--dim)}.sw{flex:none}
-.throw{text-align:center;padding:34px 0 18px}#die{width:124px;height:124px;margin:auto}#die svg{display:block;width:100%;height:100%;font-family:var(--disp)}.throw p{font-size:20px;font-weight:600;min-height:46px;padding-top:16px}
+.throw{text-align:center;padding:30px 0 12px}.dies{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.dies button{width:calc((100% - 36px)/4);max-width:84px;aspect-ratio:1;transition:transform .12s}.dies button:active{transform:scale(.9)}.dies svg{display:block;width:100%;height:100%;font-family:var(--disp)}#die{width:124px;height:124px;margin:auto}#die svg{display:block;width:100%;height:100%;font-family:var(--disp)}.throw p{font-size:20px;font-weight:600;min-height:46px;padding-top:16px}
 .coin{position:relative;width:100%;height:100%;transform-style:preserve-3d}.coin div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.coin div+div{transform:rotateY(180deg)}
 </style></head><body>
 <div id="app"><main id="page"><div class="empty" style="padding-top:40vh">Lädt …</div></main><nav id="tabs" aria-label="Bereiche"></nav></div>
