@@ -70,15 +70,12 @@ function startDraft() {
   if (X.mode === 'snake') X.turns = [...t(o, 'pick'), ...t(rev, 'pick')];
   if (X.mode === 'three') X.turns = [...t(o, 'offer'), ...t(rev, 'offer')];
   if (X.mode === 'ban') X.turns = [...t(rev, 'ban'), ...t(o, 'pick'), ...t(rev, 'pick')];
-  offer(); saveX(); go(X.mode === 'half' ? 'dhalf' : 'dplay'); if (X.offer || X.mode === 'half') roll();
+  offer(); saveX(); go('dplay');
+  if (X.offer) popOffer(); if (X.mode === 'half') draw(X.names.map((n, p) => [p, X.taken[p][0], 'zieht das erste Pack']), X.names, 'Weiter zur Wahl');
 }
 function offer() { const t = X.turns[X.step]; X.offer = t?.k === 'offer' ? shuffle(avail(X, t.p)).slice(0, 3) : null; }
 A.dresume = () => go('dplay');
 const deckName = ids => ids.map(i => P[i]?.name || '?').join(' + ');
-
-// Halb Zufall: erst zeigen, wer welches Pack zugelost bekommt
-V.dhalf = () => !X ? { title: 'Draft', html: '<div class="empty">Kein laufender Draft.</div>' } : { title: 'Erstes Pack', html: `<div class="grid">${X.names.map((n, i) => `<div><div class="hn">${esc(n)}</div>${X.taken[i].slice(0, 1).map(k => tile(P[k], 'pack')).join('')}</div>`).join('')}</div><div class="btns cta"><button class="btn" data-a="dhgo">Zweites Pack aussuchen</button></div>` };
-A.dhgo = () => { stacks[tab][stacks[tab].length - 1] = { v: 'dplay' }; render('push'); };
 
 V.dplay = () => {
   if (!X) return { title: 'Draft', html: '<div class="empty">Kein laufender Draft.</div>' };
@@ -103,7 +100,7 @@ A.dtake = ({ id }) => {
   X.step++; closeSheet();
   if (X.taken.every(a => a.length >= 2)) return finishDraft();
   if (free) { if (X.taken[X.who].length >= 2) X.who = X.taken.findIndex(a => a.length < 2); } else offer();
-  saveX(); top_().y = 0; $('#page').scrollTop = 0; render(); if (X.offer) roll();
+  saveX(); top_().y = 0; $('#page').scrollTop = 0; render(); if (X.offer) popOffer();
 };
 A.dgive = ({ id }) => { snap(); X.taken[X.who] = X.taken[X.who].filter(i => i !== id); saveX(); refresh(); };
 A.dundo = () => { [X.step, X.offer, X.taken, X.bans, X.who] = JSON.parse(X.undo.pop()); saveX(); refresh(); };
@@ -113,26 +110,31 @@ function finishDraft() {
   const d = { id: X.id, at: X.at, mode: X.mode, names: X.names, taken: X.taken, src: X.src, noDup: X.noDup, diff: X.diff, rep: X.rep, repM: X.repM, pool: X.pool };
   S.play.drafts = [d, ...S.play.drafts.filter(x => x.id !== d.id)].slice(0, 20); X = null; saveX(); save('play'); closeSheet();
   logDeal(d.id, d.names, d.taken);
-  keep(); stacks.draft = [stacks.draft[0], { v: 'dres', id: d.id }]; render('push'); if (d.mode === 'random') roll();
+  keep(); stacks.draft = [stacks.draft[0], { v: 'dres', id: d.id }]; render('push'); if (d.mode === 'random') drawDeal(d);
 }
-// Zufallspacks: das Bild in jeder Karte wechselt schnell durch, wird langsamer und bleibt nacheinander stehen
-async function roll() {
-  if (reduced()) return;
-  const ts = [...document.querySelectorAll('#page .tile')], own = ts.map(t => t.dataset.id), pool = shuffle(Object.keys(P).filter(i => !own.includes(i) && P[i].set === P[own[0]]?.set)), cand = [...own, ...pool.slice(0, 8)];
-  const runs = ts.map((t, i) => { // Karten liegen im festen Rahmen übereinander, sichtbar ist immer nur eine
-    const w = document.createElement('span'); w.className = 'mix'; w.innerHTML = shuffle(cand.filter(c => c !== own[i])).slice(0, 7).map(c => face(P[c]).replace('loading="lazy"', '')).join('');
-    t.querySelector('.face').append(w); t.classList.add('run'); return { t, w };
-  });
-  const imgs = [...document.querySelectorAll('#page .tile img')], ok = new Set(); // erst los, wenn Bilder da sind, höchstens kurz warten
-  await Promise.race([Promise.all(imgs.map(m => m.decode().then(() => ok.add(m), () => { }))), new Promise(r => setTimeout(r, 900))]);
-  const gap = Math.min(260, 1500 / ts.length);
-  runs.forEach(async ({ t, w }, i) => {
-    let l = [...w.children]; const ph = l.filter(f => ok.has(f.querySelector('img'))); if (ph.length > 1) l = ph; // Fotos und Zeichnungen nicht mischen
-    const slow = [110, 150, 200, 260], fast = Math.round((500 + i * gap) / 70), all = [...Array(fast).fill(70), ...slow];
-    for (let k = 0; k < all.length; k++) { l[(k + l.length - 1) % l.length].classList.remove('on'); l[k % l.length].classList.add('on'); await new Promise(r => setTimeout(r, all[k])); if (!t.isConnected) return; }
-    w.remove(); t.classList.remove('run'); t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
-  });
+// Zufallspacks ziehen: kurz mischen, dann jedes Pack einzeln zeigen. Man kann es ansehen oder gleich weitergehen.
+let DW = null;
+const drawDeal = d => draw(d.names.flatMap((n, p) => d.taken[p].map((id, k) => [p, id, `zieht Pack ${k + 1} von ${d.taken[p].length}`])), d.names, 'Zu den Decks');
+const mixing = () => `<div class="dwm" role="status"><span class="dwk">${'<i><i class="ss ss-jmp" aria-hidden="true"></i></i>'.repeat(3)}</span><b>Mischen und ziehen …</b></div>`;
+const eager = p => face(p).replace('loading="lazy"', '');
+function drawBox(html) { $('#draw')?.remove(); const e = document.createElement('div'); e.id = 'draw'; e.innerHTML = html; document.body.append(e); $('#app').inert = true; return e; }
+function drawOff() { DW = null; $('#draw')?.remove(); $('#app').inert = false; }
+// mindestens 0,9 s mischen und dabei die Bilder vorladen, höchstens 2 s auf das erste warten
+async function mix(ids) {
+  const e = drawBox(mixing()), pre = ids.map(i => { const u = eager(P[i]).match(/<img src="([^"]+)"/)?.[1]; if (!u) return null; const m = new Image(); m.src = u; return m.decode().catch(() => { }); });
+  const zz = ms => new Promise(r => setTimeout(r, ms)); await Promise.all([zz(900), Promise.race([pre[0], zz(2000)])]); return e.isConnected;
 }
+async function draw(list, names, last) { closeSheet(); const me = DW = { list, names, last, i: 0 }; if (await mix(list.map(x => x[1])) && DW === me) drawShow(); }
+function drawShow() {
+  const { list, names, last, i } = DW, [p, id, what] = list[i], end = i === list.length - 1;
+  drawBox(`<div class="dwt"><span></span><span>${i + 1} / ${list.length}</span>${end ? '<span></span>' : '<button data-a="dwskip">Überspringen</button>'}</div><div class="dwh" aria-live="polite"><b>${esc(names[p])}</b><small>${what}</small></div><button class="dwc" data-a="dwsee" aria-label="${esc(P[id].name)} ansehen">${eager(P[id])}</button><div class="dwb"><button class="btn sec" data-a="dwsee">Ansehen</button><button class="btn" data-a="dwnext">${end ? last : 'Nächstes Pack'}</button></div>`);
+  DW.t = performance.now();
+}
+A.dwnext = () => { if (!DW || performance.now() - DW.t < 250) return; if (++DW.i < DW.list.length) drawShow(); else drawOff(); }; // kurze Sperre gegen Doppeltippen
+A.dwskip = drawOff;
+A.dwsee = () => { const q = P[DW.list[DW.i][1]]; sheet(q.name, () => `${hero(q)}${q.open ? '<p class="gf">Bei diesem Pack ist die Variante noch nicht zugeordnet, deshalb fehlt die Kartenliste.</p>' : cardLists(q)}`); };
+// „Eins aus drei“: mischen, dann ploppen die drei Packs auf der Seite auf
+async function popOffer() { if (await mix(X.offer)) { drawOff(); $('#page .offers')?.classList.add('pop3'); } }
 A.dopen = ({ id }) => go('dres', { id });
 V.dres = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id); if (!d) return { title: 'Ergebnis', html: '<div class="empty">Nicht gefunden.</div>' };
@@ -151,6 +153,6 @@ A.dgame = ({ id, bo }) => { closeSheet(); const d = S.play.drafts.find(x => x.id
 A.dagain = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id), n = d.names.length, o = shuffle([...Array(n).keys()]), x = { ...d, pool: (d.pool || inPool()).filter(i => P[i] && (P[i].set !== 'custom' || S.col.own[i])), bans: [], taken: d.names.map(() => []), old: olds(d.names, d.rep || 0, 'd' + id) };
   if (uniq(x.pool, x.noDup) < n * 2) return toast('Dafür sind nicht mehr genug Packs da.');
-  dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0; roll();
+  dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0; drawDeal(d);
 };
 
