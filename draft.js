@@ -70,7 +70,7 @@ function startDraft() {
   if (X.mode === 'snake') X.turns = [...t(o, 'pick'), ...t(rev, 'pick')];
   if (X.mode === 'three') X.turns = [...t(o, 'offer'), ...t(rev, 'offer')];
   if (X.mode === 'ban') X.turns = [...t(rev, 'ban'), ...t(o, 'pick'), ...t(rev, 'pick')];
-  offer(); saveX(); go('dplay');
+  offer(); saveX(); go('dplay'); if (X.offer) roll();
 }
 function offer() { const t = X.turns[X.step]; X.offer = t?.k === 'offer' ? shuffle(avail(X, t.p)).slice(0, 3) : null; }
 A.dresume = () => go('dplay');
@@ -99,7 +99,7 @@ A.dtake = ({ id }) => {
   X.step++; closeSheet();
   if (X.taken.every(a => a.length >= 2)) return finishDraft();
   if (free) { if (X.taken[X.who].length >= 2) X.who = X.taken.findIndex(a => a.length < 2); } else offer();
-  saveX(); top_().y = 0; $('#page').scrollTop = 0; render();
+  saveX(); top_().y = 0; $('#page').scrollTop = 0; render(); if (X.offer) roll();
 };
 A.dgive = ({ id }) => { snap(); X.taken[X.who] = X.taken[X.who].filter(i => i !== id); saveX(); refresh(); };
 A.dundo = () => { [X.step, X.offer, X.taken, X.bans, X.who] = JSON.parse(X.undo.pop()); saveX(); refresh(); };
@@ -109,7 +109,18 @@ function finishDraft() {
   const d = { id: X.id, at: X.at, mode: X.mode, names: X.names, taken: X.taken, src: X.src, noDup: X.noDup, diff: X.diff, rep: X.rep, repM: X.repM, pool: X.pool };
   S.play.drafts = [d, ...S.play.drafts.filter(x => x.id !== d.id)].slice(0, 20); X = null; saveX(); save('play'); closeSheet();
   logDeal(d.id, d.names, d.taken);
-  keep(); stacks.draft = [stacks.draft[0], { v: 'dres', id: d.id }]; render('push');
+  keep(); stacks.draft = [stacks.draft[0], { v: 'dres', id: d.id }]; render('push'); if (d.mode === 'random') roll();
+}
+// Zufallspacks laufen wie bei einem Automaten durch und bleiben nacheinander stehen
+function roll() {
+  if (reduced()) return; const ts = [...document.querySelectorAll('#page .tile')], all = Object.keys(P), gap = Math.min(220, 1300 / ts.length);
+  ts.forEach((t, i) => {
+    const n = 9 + Math.min(i, 5), real = t.querySelector('.face'), bd = t.querySelector('.bd'), w = document.createElement('span'); w.className = 'reel';
+    w.innerHTML = `<span>${real.outerHTML}${Array.from({ length: n }, () => face(P[all[rnd(all.length)]]).replace(/<img.*?>/, '')).join('')}</span>`;
+    t.append(w); if (bd) bd.style.visibility = 'hidden';
+    const a = w.firstChild.animate([{ transform: `translateY(${-100 * n / (n + 1)}%)` }, { transform: 'none' }], { duration: 900 + i * gap, easing: 'cubic-bezier(.15,.55,.25,1)', fill: 'both' });
+    a.onfinish = () => { w.remove(); if (bd) bd.style.visibility = ''; t.animate([{ transform: 'none' }, { transform: 'scale(1.05)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); };
+  });
 }
 A.dopen = ({ id }) => go('dres', { id });
 V.dres = ({ id }) => {
@@ -129,6 +140,6 @@ A.dgame = ({ id, bo }) => { closeSheet(); const d = S.play.drafts.find(x => x.id
 A.dagain = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id), n = d.names.length, o = shuffle([...Array(n).keys()]), x = { ...d, pool: (d.pool || inPool()).filter(i => P[i] && (P[i].set !== 'custom' || S.col.own[i])), bans: [], taken: d.names.map(() => []), old: olds(d.names, d.rep || 0, 'd' + id) };
   if (uniq(x.pool, x.noDup) < n * 2) return toast('Dafür sind nicht mehr genug Packs da.');
-  dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0;
+  dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0; roll();
 };
 
