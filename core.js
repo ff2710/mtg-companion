@@ -95,7 +95,7 @@ function render(anim) {
   const st = stacks[tab], cur = top_(), p = $('#page'), v = V[cur.v](cur);
   const back = st.length > 1 || SEC.includes(tab) ? `<button data-a="back">${ic('back', 22)}${st.length > 1 ? 'Zurück' : 'Jumpstart'}</button>` : '<span></span>';
   p.innerHTML = v.bare ? v.html : `<header class="nav">${back}<b>${st.length > 1 ? esc(v.title) : ''}</b><span>${v.right || ''}</span></header>${st.length > 1 ? '' : `<h1>${esc(v.title)}</h1>`}${v.html}`;
-  p.className = ''; if (anim) { void p.offsetWidth; p.className = anim; }
+  const fix = v.bare ? 'home' : ''; p.className = fix; if (anim) { void p.offsetWidth; p.className = (fix + ' ' + anim).trim(); }
   p.scrollTop = cur.y || 0;
   $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}" class="${(k === 'life') === (tab === 'life') ? 'on' : ''}"${(k === 'life') === (tab === 'life') ? ' aria-current="page"' : ''}>${i ? ic(i) : '<i class="ss ss-jmp" aria-hidden="true"></i>'}${l}</button>`).join('');
 }

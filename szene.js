@@ -23,12 +23,9 @@ function scene(c) {
   if (c === 'K') { const m = ridge(91, 216, 26); b = stars(8, 30, 150) + P(ridge(88, 180, 50).d, '#59636f') + P('M150 232V120q0-46 50-46t50 46v112h-18V124q0-30-32-30t-32 30v108z', '#2b323c') + `<path d="M168 232V124q0-30 32-30t32 30v108z" fill="#dfe7ee" opacity=".55"/>` + P('M96 236v-74h16v74zM290 236v-58l14 10v48zM60 240v-34h14v34z', '#2b323c') + P(m.d, '#232932') + P(ridge(97, 262, 20).d, '#12151b'); }
   return SC[c] = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".42" stop-color="${S[1]}"/><stop offset=".72" stop-color="${S[2]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/>${b}</svg>`;
 }
-// Titelbild: Ring mit den fünf Manasymbolen vor dunklen Bergen
+// Bergkulisse des Startbildschirms
 let HERO = '';
 function hero_() {
-  if (HERO) return HERO;
   const P = (d, f) => `<path d="${d}" fill="${f}"/>`;
-  return HERO = `<svg viewBox="0 0 400 404" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="404" fill="#15121d"/>
-  <circle cx="200" cy="196" r="150" fill="#1b1727"/>${P(ridge(104, 262, 120, .56, 460).d, '#2a2140')}${P(ridge(111, 306, 84, .55, 460).d, '#1f1930')}
-  <circle cx="200" cy="196" r="101" fill="#15121d" stroke="#d9bd84" stroke-width="2"/>${P(ridge(118, 348, 46, .5, 460).d, '#0f0d13')}</svg>`;
+  return HERO ||= `<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${P(ridge(104, 60, 90, .56, 180).d, '#2a2140')}${P(ridge(111, 92, 60, .55, 180).d, '#1f1930')}${P(ridge(118, 124, 34, .5, 180).d, '#0f0d13')}</svg>`;
 }

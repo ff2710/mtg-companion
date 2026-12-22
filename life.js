@@ -31,7 +31,7 @@ function loadLife(o) {
 // ---- Startbildschirm
 V.life = () => {
   const n = LS.n, orb = [...'WUBRG'].map((c, i) => `<i class="orb ${c}" style="--a:${i * 72 - 90}deg">${ms(c.toLowerCase())}</i>`).join('');
-  return { title: 'Leben', bare: true, html: `<section class="gate" style="--rest:${(n === 4 ? 412 : 344) + (L ? 68 : 0)}px">${hero_()}
+  return { title: 'Leben', bare: true, html: `<section class="gate">${hero_()}
     <div class="portal"><div class="orbs">${orb}</div><button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>Leben</span></button></div></section>
   <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + p.life).join(' · ')}</span><em>Weiter</em></button>` : ''}
   <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
