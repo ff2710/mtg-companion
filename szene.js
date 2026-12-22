@@ -9,10 +9,10 @@ const firs = (seed, rg, n, s) => { const r = rng(seed); let d = ''; for (let i =
 const castle = (x, y, s) => { const t = (a, w, h) => `M${x + a * s} ${y}v${-h * s}h${-1.5 * s}v${-3 * s}h${(w + 3) * s}v${3 * s}h${-1.5 * s}v${h * s}zM${x + (a - 2) * s} ${y - (h + 3) * s}l${(w / 2 + 2) * s} ${-(w * 1.7 + 6) * s}l${(w / 2 + 2) * s} ${(w * 1.7 + 6) * s}z`; return t(0, 7, 22) + t(11, 9, 38) + t(24, 6, 28) + t(33, 8, 17) + `M${x} ${y}v${-12 * s}h${41 * s}v${12 * s}z`; };
 const deadTree = (x, y, h, f = 1) => { const p = []; const br = (x, y, a, l, w, k) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; p.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}Q${((x + X) / 2 + 3 * f).toFixed(1)} ${((y + Y) / 2).toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)}" stroke-width="${w.toFixed(1)}"/>`); if (k) { br(X, Y, a - .55 * f, l * .68, w * .62, k - 1); br(X, Y, a + .42 * f, l * .74, w * .62, k - 1); } }; br(x, y, -1.5, h, h * .13, 4); return p.join(''); };
 const stars = (seed, n, y) => { const r = rng(seed); let o = ''; for (let i = 0; i < n; i++) o += `<circle cx="${(r() * 400).toFixed(0)}" cy="${(r() * y).toFixed(0)}" r="${(.4 + r() * .9).toFixed(1)}" opacity="${(.3 + r() * .7).toFixed(1)}"/>`; return `<g fill="#fff">${o}</g>`; };
-const SC = {};
+const SC = {}; let scN = 0;
 function scene(c) {
-  if (SC[c]) return SC[c];
-  const S = { W: ['#5b4a78', '#f0a96a', '#ffe9b0'], U: ['#0c2a5c', '#2f86c4', '#bfe9f5'], B: ['#120d1c', '#3b2c50', '#8d7aa0'], R: ['#2a0d1c', '#a92f1c', '#ffb04a'], G: ['#0d3b3a', '#3f8f5c', '#e6efa0'], K: ['#14171f', '#4b5563', '#b9c2cc'] }[c], g = 's' + c;
+  if (SC[c]) return SC[c].replaceAll('§', ++scN);   // jede Kopie braucht eine eigene Verlaufs-ID
+  const S = { W: ['#5b4a78', '#f0a96a', '#ffe9b0'], U: ['#0c2a5c', '#2f86c4', '#bfe9f5'], B: ['#120d1c', '#3b2c50', '#8d7aa0'], R: ['#2a0d1c', '#a92f1c', '#ffb04a'], G: ['#0d3b3a', '#3f8f5c', '#e6efa0'], K: ['#14171f', '#4b5563', '#b9c2cc'] }[c], g = 's' + c + '§';
   const P = (d, f, o = 1) => `<path d="${d}" fill="${f}" opacity="${o}"/>`;
   let b = '';
   if (c === 'W') { const a = ridge(4, 176, 46), m = ridge(9, 205, 26, .45), f = ridge(15, 246, 30, .4); b = `<circle cx="270" cy="142" r="40" fill="#fff6d8"/>` + P(a.d, '#a8705f') + P(castle(76, m.y(96) + 8, 1.75), '#6f4a56') + P(m.d, '#7f5557') + P(f.d, '#4a3247') + P(ridge(22, 276, 16, .4).d, '#2c1f33'); }
@@ -21,7 +21,8 @@ function scene(c) {
   if (c === 'R') { const m = ridge(58, 170, 96, .56), f = ridge(63, 226, 50); b = `<circle cx="205" cy="150" r="58" fill="#ffd27a" opacity=".85"/>` + P(ridge(52, 176, 66).d, '#8b2b22') + P('M96 226L178 84L190 92L203 86L216 96L312 226Z', '#4a1520') + P('M178 84L190 92L203 86L216 96L206 116L212 150L198 128L190 176L186 122L172 138Z', '#ffb04a') + P(m.d, '#5d1a22', .0) + P(f.d, '#31101b') + P(ridge(69, 268, 26).d, '#1b0911'); }
   if (c === 'G') { const m = ridge(73, 196, 34), n = ridge(77, 232, 26), f = ridge(81, 272, 18); b = `<circle cx="205" cy="112" r="42" fill="#fbffd2" opacity=".85"/>` + P(ridge(71, 168, 50).d, '#5fa873') + P(firs(5, m, 26, 46), '#2f7a55') + P(m.d, '#2f7a55') + P(firs(8, n, 17, 78), '#1b5543') + P(n.d, '#1b5543') + P(firs(12, f, 9, 124), '#0b2f2c') + P(f.d, '#0b2f2c'); }
   if (c === 'K') { const m = ridge(91, 216, 26); b = stars(8, 30, 150) + P(ridge(88, 180, 50).d, '#59636f') + P('M150 232V120q0-46 50-46t50 46v112h-18V124q0-30-32-30t-32 30v108z', '#2b323c') + `<path d="M168 232V124q0-30 32-30t32 30v108z" fill="#dfe7ee" opacity=".55"/>` + P('M96 236v-74h16v74zM290 236v-58l14 10v48zM60 240v-34h14v34z', '#2b323c') + P(m.d, '#232932') + P(ridge(97, 262, 20).d, '#12151b'); }
-  return SC[c] = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".42" stop-color="${S[1]}"/><stop offset=".72" stop-color="${S[2]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/>${b}</svg>`;
+  SC[c] = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".42" stop-color="${S[1]}"/><stop offset=".72" stop-color="${S[2]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/>${b}</svg>`;
+  return scene(c);
 }
 // Bergkulisse des Startbildschirms
 let HERO = '';

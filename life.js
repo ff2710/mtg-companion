@@ -34,7 +34,7 @@ V.life = () => {
   return { title: 'Leben', bare: true, html: `<section class="gate">${hero_()}
     <div class="portal"><div class="orbs">${orb}</div><button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>Leben</span></button></div></section>
   <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + p.life).join(' · ')}</span><em>Weiter</em></button>` : ''}
-  <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
+  <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]} ${LS.bg[i] !== 'sym' ? 'pic' : ''}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
   <div class="pick"><span>Spieler</span>${seg('lset', n, [[2, '2'], [3, '3'], [4, '4']], 'data-f="n"')}</div>
   <div class="pick"><span>Leben</span>${seg('lset', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40']], 'data-f="start"')}</div>
   <div class="opts"><button data-a="lcmd" aria-pressed="${LS.cmd}">${ic('C', 22)}Commander</button><button data-a="ltimer" aria-pressed="${LS.timer}">${ic('clock', 22)}Timer</button>${n > 2 ? `<button data-a="lseat" aria-pressed="${LS.seat === 'opp'}">${ic('seat', 22)}Gegenüber</button>` : ''}</div>
