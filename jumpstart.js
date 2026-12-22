@@ -2,7 +2,7 @@
 V.js = () => {
   const pool = inPool(), run = S.play.tours.find(t => champion(t) === null), top = stats().filter(p => p.g).slice(0, 3), d = S.play.drafts[0];
   const cards = ['W', 'U', 'B', 'R', 'G'].map(c => pool.find(i => P[i].col === c)).filter(Boolean);
-  const T = (k, c, icon, title, sub, extra = '', cl = '') => `<button class="sec ${c} ${cl}" data-a="sec" data-k="${k}"><span class="si">${ic(icon, 30)}</span>${extra}<span class="st"><b>${title}</b><small>${sub}</small></span></button>`;
+  const T = (k, c, icon, title, sub, extra = '', cl = '') => `<button class="jt ${c} ${cl}" data-a="sec" data-k="${k}"><span class="si">${ic(icon, 30)}</span>${extra}<span class="st"><b>${title}</b><small>${sub}</small></span></button>`;
   return { title: 'Jumpstart', right: `<button data-a="settings" aria-label="Einstellungen">${ic('gear')}</button>`, html: `<div class="secs">
   ${T('draft', 'U', 'draft', 'Draft', X ? 'Draft läuft, weitermachen' : d ? 'Zuletzt: ' + d.names.map(esc).join(', ') : 'Packs verteilen')}
   ${T('tour', 'R', 'cup', 'Turnier', run ? 'Läuft: ' + run.pl.map(p => esc(p.name)).join(', ') : S.play.tours.length ? `${S.play.tours.length} gespielt` : 'Duell bis acht Spieler')}

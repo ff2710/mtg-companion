@@ -1,7 +1,7 @@
 // Draft: Packs verteilen
 const MODES = [
   ['random', 'Komplett zufällig', 'Jeder bekommt sofort zwei zufällige Packs.'],
-  ['snake', 'Snake-Draft', 'Alle Packs liegen offen. Gewählt wird reihum 1-2-3, dann zurück 3-2-1.'],
+  ['snake', 'Snake-Draft', 'Alle Packs liegen offen. Gewählt wird reihum und dann in umgekehrter Reihenfolge zurück.'],
   ['three', 'Eins aus drei', 'Du ziehst drei zufällige Packs, behältst eins, der Rest geht zurück.'],
   ['half', 'Halb Zufall, halb Wahl', 'Das erste Pack ist Zufall, das zweite suchst du passend dazu aus.'],
   ['ban', 'Bannen und wählen', 'Jeder streicht zuerst ein Pack, dann folgt ein Snake-Draft.'],
@@ -22,7 +22,7 @@ V.draft = () => {
   ${sw('dopt', DS.noDup, 'Jedes Thema nur einmal', '', 'data-k="noDup"')}${sw('dopt', DS.diff, 'Immer zwei Farben', 'Kein Spieler bekommt zwei Packs derselben Farbe', 'data-k="diff"')}</div>
   ${['random', 'half'].includes(DS.mode) ? `<div class="gh">Wiederholungen vermeiden</div><div class="list"><div class="row"><span class="t">Letzte Runden sperren<small>${mx ? rep ? `Niemand bekommt, was er in den letzten ${rep === 1 ? 'Runde' : rep + ' Runden'} hatte`.replace('den letzten Runde', 'der letzten Runde') : 'Aus' : 'Geht, sobald ein Spieler mit eigenem Namen schon einmal gedraftet hat'}</small></span><span class="stepper"><button data-a="drep" data-d="-1" ${rep ? '' : 'disabled'} aria-label="Weniger Runden">−</button><b>${rep}</b><button data-a="drep" data-d="1" ${rep < mx ? '' : 'disabled'} aria-label="Mehr Runden">+</button></span></div>${rep ? `<div class="segrow">${seg('drepm', DS.repM, [['pack', 'Einzelne Packs'], ['combo', 'Nur gleiche Kombination']])}</div>` : ''}</div>${mx ? `<p class="gf">Gespielte Runden: ${runs.map((n, i) => isNamed(names[i]) ? `${esc(nameOf(i))} ${n}` : '').filter(Boolean).join(', ')}</p>` : ''}` : ''}
   ${have < need ? `<p class="gf danger">Dafür brauchst du mindestens ${need} ${DS.noDup ? 'verschiedene Themen' : 'Packs'}, in der Auswahl sind ${have}.</p>` : ''}
-  <div class="btns"><button class="btn" data-a="dstart" ${have < need ? 'disabled' : ''}>Draft starten</button></div>
+  <div class="btns cta"><button class="btn" data-a="dstart" ${have < need ? 'disabled' : ''}>Draft starten</button></div>
   ${dl.length ? `<div class="gh">Letzte Drafts</div><div class="list">${dl.slice(0, 10).map(d => `<button class="row" data-a="dopen" data-id="${d.id}">${pair(d.taken[0])}<span class="t">${d.names.map(esc).join(', ')}<small>${esc(MODES.find(m => m[0] === d.mode)?.[1])} · ${new Date(d.at).toLocaleDateString('de')}</small></span>${chev}</button>`).join('')}</div>` : ''}` };
 };
 A.dmode = d => { DS.mode = d.k; saveDS(); refresh(); }; A.dn = d => { DS.n = +d.k; saveDS(); refresh(); };
@@ -114,12 +114,12 @@ function finishDraft() {
 A.dopen = ({ id }) => go('dres', { id });
 V.dres = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id); if (!d) return { title: 'Ergebnis', html: '<div class="empty">Nicht gefunden.</div>' };
-  return { title: 'Ergebnis', html: `${d.names.map((n, i) => `<div class="gh" style="${i ? '' : 'padding-top:8px'}"><span style="font:400 26px/1.2 var(--disp);color:var(--ink)">${esc(n)}</span></div><div class="grid" style="margin-bottom:10px">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="empty">Gelöschtes Pack</div>').join('')}</div><div class="list"><button class="row act" data-a="split" data-x="${d.taken[i][0]}" data-y="${d.taken[i][1]}">Nach dem Spiel auseinandersortieren</button></div>`).join('')}
+  return { title: 'Ergebnis', html: `${d.names.map((n, i) => `<div class="gh" style="${i ? '' : 'padding-top:8px'}"><span style="font:700 22px/1.2 var(--disp);color:var(--ink)">${esc(n)}</span></div><div class="grid" style="margin-bottom:10px">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="empty">Gelöschtes Pack</div>').join('')}</div><div class="list"><button class="row act" data-a="split" data-x="${d.taken[i][0]}" data-y="${d.taken[i][1]}">Nach dem Spiel auseinandersortieren</button></div>`).join('')}
   <div class="btns">${d.names.length <= 4 ? `<button class="btn" data-a="dgame" data-id="${id}">Partie starten</button>` : ''}<button class="btn ${d.names.length <= 4 ? 'sec' : ''}" data-a="tnew" data-id="${id}">Turnier daraus machen</button>${d.mode === 'random' ? `<button class="btn sec" data-a="dagain" data-id="${id}">Neu auslosen</button>` : ''}</div>` };
 };
 const pair = ids => ids?.length ? `<span class="pair">${ids.map(i => P[i] ? `<span class="mini">${face(P[i])}</span>` : '').join('')}</span>` : '';
 const packCols = d => d.taken.reduce((used, ids, i) => { const c = [...ids.map(k => P[k]?.col || '').join(''), ...CK].find(c => !used.includes(c)); used.push(c); return used; }, []);
-A.dgame = ({ id }) => { const d = S.play.drafts.find(x => x.id === id); newGame({ names: d.names, start: 20, cmd: false, col: packCols(d), pk: d.taken, draft: id }); };
+A.dgame = ({ id }) => { const d = S.play.drafts.find(x => x.id === id); startGame({ names: d.names, start: 20, cmd: false, col: packCols(d), pk: d.taken, draft: id }); };
 A.dagain = ({ id }) => {
   const d = S.play.drafts.find(x => x.id === id), n = d.names.length, o = shuffle([...Array(n).keys()]), x = { ...d, pool: (d.pool || inPool()).filter(i => P[i] && (P[i].set !== 'custom' || S.col.own[i])), bans: [], taken: d.names.map(() => []), old: olds(d.names, d.rep || 0, 'd' + id) };
   if (uniq(x.pool, x.noDup) < n * 2) return toast('Dafür sind nicht mehr genug Packs da.');

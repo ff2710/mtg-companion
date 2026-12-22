@@ -113,21 +113,47 @@ A.tab = d => {
 };
 
 // ---- Sheets
-let sheetFn = null;
-function sheet(title, fn) { sheetFn = () => ({ title, html: fn() }); $('#sheet').classList.add('open'); $('#sh').style.transform = ''; $('#sc').scrollTop = 0; drawSheet(); $('#sc').scrollTop = 0; }
-function drawSheet() { const s = sheetFn(), y = $('#sc').scrollTop; $('#grab').innerHTML = `<div><b>${esc(s.title)}</b><button data-a="close">Fertig</button></div>`; $('#sc').innerHTML = s.html; $('#sc').scrollTop = y; }
-function closeSheet() { sheetFn = null; $('#sheet').classList.remove('open'); }
-A.close = closeSheet;
-{ // nach unten ziehen zum Schließen
-  const g = $('#grab'), sh = $('#sh'); let y0 = null, dy = 0;
-  g.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); sh.style.transition = 'none'; });
-  g.addEventListener('pointermove', e => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = `translateY(${dy}px)`; });
-  const end = () => { if (y0 === null) return; y0 = null; sh.style.transition = 'transform .25s'; if (dy > 110) { sh.style.transform = 'translateY(100%)'; setTimeout(() => { closeSheet(); sh.style.transform = ''; }, 200); } else sh.style.transform = ''; };
-  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+let sheetFn = null, shT, shFoc = null, shBtn = 'Fertig';
+function sheet(title, fn, btn = 'Fertig') {
+  if (!sheetFn) shFoc = document.activeElement; shBtn = btn; clearTimeout(shT);
+  sheetFn = () => ({ title, html: fn() }); const s = $('#sheet'), h = $('#sh'); s.classList.remove('closing'); s.classList.add('open'); h.style.transform = h.style.transition = '';
+  $('#app').inert = $('#life').inert = true; drawSheet(); $('#sc').scrollTop = 0; h.focus({ preventScroll: true });
 }
-let askYes = null;
-function ask(title, text, yes, fn) { askYes = fn; sheet(title, () => `<p class="sub" style="margin:0;text-align:center">${esc(text)}</p><div class="btns"><button class="btn" data-a="askyes">${esc(yes)}</button><button class="btn sec" data-a="close">Abbrechen</button></div>`); }
-A.askyes = () => { const f = askYes; closeSheet(); f(); };
+function drawSheet() { const s = sheetFn(), y = $('#sc').scrollTop; $('#grab').innerHTML = `<div><b>${esc(s.title)}</b><button data-a="close">${shBtn}</button></div>`; $('#sc').innerHTML = s.html; $('#sc').scrollTop = y; }
+function closeSheet() {
+  if (!sheetFn) return; sheetFn = null; const s = $('#sheet'); $('#app').inert = $('#life').inert = false;
+  if (reduced()) s.classList.remove('open'); else { s.classList.add('closing'); clearTimeout(shT); shT = setTimeout(() => { s.classList.remove('open', 'closing'); $('#sh').style.transform = ''; }, 210); }
+  shFoc?.isConnected && shFoc.focus?.({ preventScroll: true }); shFoc = null;
+}
+A.close = closeSheet;
+{ // nach unten ziehen zum Schließen, am Griff oder am oberen Ende des Inhalts
+  const sh = $('#sh'), sc = $('#sc'); let y0 = null, x0 = 0, dy = 0, on = false, t0 = 0;
+  sh.addEventListener('touchstart', e => { const t = e.touches[0]; on = false; dy = 0; y0 = e.touches.length === 1 && !e.target.closest('textarea') && ($('#grab').contains(e.target) || sc.scrollTop <= 0) ? t.clientY : null; x0 = t.clientX; t0 = Date.now(); }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 === null) return; const t = e.touches[0], d = t.clientY - y0;
+    if (!on) { if (d < -4 || Math.abs(t.clientX - x0) > Math.abs(d) + 6) { y0 = null; return; } if (d < 8) return; on = true; sh.style.transition = 'none'; document.activeElement?.blur?.(); }
+    e.preventDefault(); dy = Math.max(0, d - 8); sh.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => { if (y0 === null || !on) { y0 = null; return; } y0 = null; on = false; sh.style.transition = 'transform .22s'; if (dy > 110 || (dy > 36 && dy / (Date.now() - t0) > .6)) { sh.style.transform = 'translateY(100%)'; A.close(); } else sh.style.transform = ''; };
+  sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
+  const vv = window.visualViewport; // Tastatur: Fenster rückt darüber
+  vv?.addEventListener('resize', () => { const k = Math.max(0, $('#sheet').clientHeight - vv.height * vv.scale - vv.offsetTop); sh.style.setProperty('--kb', (sheetFn && k > 80 ? k : 0) + 'px'); if (k > 80 && sc.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'center' }); });
+}
+if (matchMedia('(display-mode:standalone)').matches || navigator.standalone) { // vom linken Rand wischen = zurück
+  const p = $('#page'); let x0 = null, y0 = 0, dx = 0;
+  p.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length === 1 && t.clientX < 26 && (stacks[tab].length > 1 || SEC.includes(tab)) ? t.clientX : null; y0 = t.clientY; dx = 0; }, { passive: true });
+  p.addEventListener('touchmove', e => { if (x0 === null) return; const t = e.touches[0]; if (!dx && Math.abs(t.clientY - y0) > 12) { x0 = null; return; } dx = Math.max(0, t.clientX - x0); if (dx > 6) { e.preventDefault(); p.style.transform = `translateX(${dx}px)`; } }, { passive: false });
+  const end = () => { if (x0 === null) return; x0 = null; p.style.transform = ''; if (dx > 90) A.back(); };
+  p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
+}
+let askYes = null, askFoc = null;
+function ask(title, text, yes, fn, danger = true) { // Rückfrage als Dialog in der Bildschirmmitte
+  askYes = fn; askFoc = document.activeElement; const e = $('#alert');
+  e.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="alt" aria-describedby="alx"><b id="alt">${esc(title)}</b><p id="alx">${esc(text)}</p><button data-a="askno" id="alno">Abbrechen</button><button data-a="askyes" class="${danger ? 'danger' : ''}">${esc(yes)}</button></div>`;
+  e.classList.add('open'); $('#alno').focus({ preventScroll: true });
+}
+const askOff = () => { $('#alert').classList.remove('open'); askFoc?.focus?.({ preventScroll: true }); };
+A.askno = askOff; A.askyes = () => { const f = askYes; askOff(); closeSheet(); f(); };
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2400); }
 
 // ---- Flache Magic-Symbole (mana-font, keyrune) und Front-Karten
@@ -161,4 +187,4 @@ const nameOf = i => (names[i] || '').trim() || 'Spieler ' + (i + 1);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && A[b.dataset.a]) A[b.dataset.a](b.dataset, b, e); });
 document.addEventListener('input', e => { const b = e.target.closest('[data-i]'); if (b) I[b.dataset.i](b.value, b.dataset, b); });
 document.addEventListener('focusin', e => { if (e.target.matches('input[data-i=name],input[type=number]')) e.target.select(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetFn) closeSheet(); if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#alert').classList.contains('open')) askOff(); else if (sheetFn) closeSheet(); } if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });

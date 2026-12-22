@@ -9,6 +9,6 @@
   }
   if (L) { L.log = L.log.filter(l => l.k === 'life' || l.k === 'cmd'); L.p.forEach(p => { p.bg ||= 'sym'; p.pk ||= []; p.ms ||= 0; p.tn ||= 0; }); L.id ||= uid(); L.turn ??= null; L.cur ||= 0; }
   ready = true; render(); if (L && !L.p.every(lost) && tab === 'life') openLife();
-  startSync();
+  startSync(); navigator.storage?.persist?.().catch(() => {});
 })();
 if ('serviceWorker' in navigator && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});

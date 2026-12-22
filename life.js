@@ -33,34 +33,44 @@ V.life = () => {
   const n = LS.n, orb = [...'WUBRG'].map((c, i) => `<i class="orb ${c}" style="--a:${i * 72 - 90}deg">${ms(c.toLowerCase())}</i>`).join('');
   return { title: 'Leben', bare: true, html: `<section class="gate">${hero_()}
     <div class="portal"><div class="orbs">${orb}</div><button data-a="lcustom" aria-label="Startleben ${LS.start}, ändern"><b>${LS.start}</b><span>Leben</span></button></div></section>
-  <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + p.life).join(' · ')}</span><em>Weiter</em></button>` : ''}
+  <div class="setup">${L ? `<button class="cont" data-a="resume"><span><b>Partie läuft</b>${L.p.map(p => esc(p.name) + ' ' + String(p.life).replace('-', '−')).join(' · ')}</span><em>Weiter</em></button>` : ''}
   <div class="seats n${n}">${Array.from({ length: n }, (_, i) => `<button class="seat ${LS.col[i]} ${LS.bg[i] !== 'sym' ? 'pic' : ''}" data-a="pedit" data-n="${i}" aria-label="${esc(nameOf(i))} bearbeiten">${bgHtml(LS.bg[i], LS.col[i])}<span>${esc(nameOf(i))}</span></button>`).join('')}</div>
   <div class="pick"><span>Spieler</span>${seg('lset', n, [[2, '2'], [3, '3'], [4, '4']], 'data-f="n"')}</div>
-  <div class="pick"><span>Leben</span>${seg('lset', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40']], 'data-f="start"')}</div>
+  <div class="pick"><span>Leben</span>${seg('lset', LS.start, [[20, '20'], [25, '25'], [30, '30'], [40, '40'], ...([20, 25, 30, 40].includes(LS.start) ? [['x', '…']] : [[LS.start, LS.start]])], 'data-f="start"')}</div>
   <div class="opts"><button data-a="lcmd" aria-pressed="${LS.cmd}">${ic('C', 22)}Commander</button><button data-a="ltimer" aria-pressed="${LS.timer}">${ic('clock', 22)}Timer</button>${n > 2 ? `<button data-a="lseat" aria-pressed="${LS.seat === 'opp'}">${ic('seat', 22)}Gegenüber</button>` : ''}</div>
   <button class="btn go" data-a="lstartgo">${L ? 'Neue Partie' : 'Partie starten'}</button></div>` };
 };
-A.lset = d => { LS[d.f] = +d.k; saveLS(); refresh(); };
+A.lset = d => { if (d.k === 'x' || (d.f === 'start' && ![20, 25, 30, 40].includes(+d.k))) return A.lcustom(); LS[d.f] = +d.k; saveLS(); refresh(); };
 A.lseat = () => { LS.seat = LS.seat === 'side' ? 'opp' : 'side'; saveLS(); refresh(); };
 A.ltimer = () => { LS.timer = !LS.timer; saveLS(); refresh(); };
 A.lcmd = () => { LS.cmd = !LS.cmd; if (LS.cmd && LS.start === 20) LS.start = 40; else if (!LS.cmd && LS.start === 40) LS.start = 20; saveLS(); refresh(); };
-A.lcustom = () => sheet('Startleben', () => `<div class="list"><label class="row"><span class="t">Eigener Wert</span><input type="number" inputmode="numeric" id="lstart" data-i="lstart" value="${LS.start}" min="1" max="999"></label></div><div class="btns"><button class="btn" data-a="lcok">Übernehmen</button></div>`);
-A.lcok = () => { closeSheet(); refresh(); };
+A.lcustom = () => sheet('Startleben', () => `<div class="list"><label class="row"><span class="t">Eigener Wert</span><input type="number" inputmode="numeric" id="lstart" data-i="lstart" value="${LS.start}" min="1" max="999"></label></div>`);
 I.lstart = v => { const n = Math.round(+v); if (n >= 1 && n <= 999) { LS.start = n; saveLS(); } };
 A.resume = () => openLife();
-A.lstartgo = () => newGame({ names: Array.from({ length: LS.n }, (_, i) => nameOf(i)), start: LS.start, cmd: LS.cmd, col: LS.col, bg: LS.bg });
+A.lstartgo = () => startGame({ names: Array.from({ length: LS.n }, (_, i) => nameOf(i)), start: LS.start, cmd: LS.cmd, col: LS.col, bg: LS.bg });
 
 // Spieler bearbeiten
-const setSlot = (i, o) => { if (o.col) LS.col[i] = o.col; if (o.bg) LS.bg[i] = o.bg; if (isNamed(names[i])) LS.prof[key(names[i])] = { col: LS.col[i], bg: LS.bg[i] }; saveLS(); };
-A.pedit = d => {
-  const i = +d.n; CS = { q: '', res: [], msg: '', i, art: '' }; pwTest();
-  sheet('Spieler ' + (i + 1), () => {
-    const known = allNames().filter(x => !names.slice(0, LS.n).some((y, k) => k !== i && key(y) === key(x)) && key(x) !== key(names[i])).slice(0, 12), T = (k, inner, l, x = '') => `<button class="bgt ${LS.bg[i] === k ? 'on' : ''}" data-a="pbg" data-n="${i}" data-k="${k}" aria-label="${esc(l)}" aria-pressed="${LS.bg[i] === k}"><div class="seat ${LS.col[i]}">${inner}</div><small>${esc(l)}${x}</small></button>`;
-    return `<div class="list"><label class="row"><input type="text" id="pnm" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name"></label></div>
-    ${known.length ? `<div class="chips">${known.map(x => `<button class="chip" data-a="pknown" data-n="${i}" data-k="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '<p class="gf">Mit eigenem Namen zählt die Statistik mit.</p>'}
-    <div class="gh">Farbe</div><div class="cols">${CK.map(c => `<button data-a="pcolr" data-n="${i}" data-k="${c}" aria-label="${CN[c]}" aria-pressed="${LS.col[i] === c}"><span class="pip ${c}">${gl(c)}</span></button>`).join('')}</div>
-    <div class="gh">Hintergrund</div><div class="bgs">${T('sym', bgHtml('sym', LS.col[i]), 'Symbol')}${T('scene', bgHtml('scene', LS.col[i]), 'Landschaft')}${own.map((id, k) => T('own:' + id, bgHtml('own:' + id, LS.col[i]), 'Bild ' + (k + 1))).join('')}<label class="bgt"><div class="seat add">${ic('plus', 34)}</div><small>Eigenes Bild</small><input type="file" accept="image/*" id="pfile" data-n="${i}" hidden></label></div>
-    ${LS.bg[i].startsWith('own:') ? `<div class="btns"><button class="btn sec danger" data-a="pimgdel" data-n="${i}">Dieses Bild entfernen</button></div>` : ''}
+let live = false;                                  // true = Spieler der laufenden Partie statt Startbildschirm
+const cur = i => live && L ? L.p[i] : { col: LS.col[i], bg: LS.bg[i], name: names[i] };
+const setSlot = (i, o) => {
+  const c = cur(i), v = { col: o.col || c.col, bg: o.bg || c.bg };
+  if (isNamed(c.name)) LS.prof[key(c.name)] = v;
+  const k = live ? names.slice(0, 4).findIndex(n => key(n) === key(c.name)) : i; if (k >= 0) { LS.col[k] = v.col; LS.bg[k] = v.bg; }
+  saveLS(); if (live && L) { Object.assign(L.p[i], v); saveGame(); openLife(); }
+};
+A.pedit = d => { live = false; editor(+d.n); };
+A.ledit = d => { live = true; editor(+d.n); };
+A.lbg = () => sheet('Hintergrund ändern', () => `<div class="list">${L.p.map((p, i) => `<button class="row" data-a="ledit" data-n="${i}"><span class="mseat"><span class="seat ${p.col}">${bgHtml(p.bg, p.col)}</span></span><span class="t">${esc(p.name)}</span>${chev}</button>`).join('')}</div>`);
+function editor(i) {
+  CS = { q: '', res: [], msg: '', i, art: '' }; pwTest();
+  sheet(live ? L.p[i].name : 'Spieler ' + (i + 1), () => {
+    const { col, bg } = cur(i);
+    const known = allNames().filter(x => !names.slice(0, LS.n).some((y, k) => k !== i && key(y) === key(x)) && key(x) !== key(names[i])).slice(0, 12), T = (k, inner, l, x = '') => `<button class="bgt ${bg === k ? 'on' : ''}" data-a="pbg" data-n="${i}" data-k="${k}" aria-label="${esc(l)}" aria-pressed="${bg === k}"><div class="seat ${col}">${inner}</div><small>${esc(l)}${x}</small></button>`;
+    return `${live ? '' : `<div class="list"><label class="row"><input type="text" id="pnm" data-i="name" data-n="${i}" value="${esc(names[i])}" maxlength="18" autocomplete="off" aria-label="Name"></label></div>
+    ${known.length ? `<div class="chips">${known.map(x => `<button class="chip" data-a="pknown" data-n="${i}" data-k="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '<p class="gf">Mit eigenem Namen zählt die Statistik mit.</p>'}`}
+    <div class="gh">Farbe</div><div class="cols">${CK.map(c => `<button data-a="pcolr" data-n="${i}" data-k="${c}" aria-label="${CN[c]}" aria-pressed="${col === c}"><span class="pip ${c}">${gl(c)}</span></button>`).join('')}</div>
+    <div class="gh">Hintergrund</div><div class="bgs">${T('sym', bgHtml('sym', col), 'Symbol')}${T('scene', bgHtml('scene', col), 'Landschaft')}${own.map((id, k) => T('own:' + id, bgHtml('own:' + id, col), 'Bild ' + (k + 1))).join('')}<label class="bgt"><div class="seat add">${ic('plus', 34)}</div><small>Eigenes Bild</small><input type="file" accept="image/*" id="pfile" data-n="${i}" hidden></label></div>
+    ${bg.startsWith('own:') ? `<div class="btns"><button class="btn sec danger" data-a="pimgdel" data-n="${i}">Dieses Bild entfernen</button></div>` : ''}
     ${window.claude ? `<div class="gh">Commander und Planeswalker</div><p class="gf" style="padding-top:0">Die Suche nach deinem Commander und ${PW.length} Planeswalker sind eingebaut. Innerhalb von Claude dürfen die Bilder nicht geladen werden, auf einer eigenen Webseite schon.</p>` : `<div class="gh">Commander</div><label class="search">${ic('search', 20)}<input type="search" id="cmdq" data-i="cmdq" value="${esc(CS.q)}" placeholder="Commander suchen, z. B. Atraxa" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Commander suchen"></label><div id="cmdres">${cmdRes()}</div>
     <div class="gh">Planeswalker</div>${pwOk ? `<div class="bgs">${PW.map((p, k) => T('pw:' + k, `<img src="${pwUrl(k)}" alt="" loading="lazy">`, p[0].split(',')[0], `<br>Illu: ${esc(p[2])}`)).join('')}</div>` : `<p class="gf" style="padding-top:0">${pwOk === null ? 'Bilder werden geladen …' : 'Die Bilder sind gerade nicht erreichbar.'}</p>`}`}`;
   });
@@ -68,8 +78,8 @@ A.pedit = d => {
 // Commander-Suche direkt bei Scryfall
 let CS = { q: '', res: [], msg: '', i: 0, art: '' }, csT, csN = 0;
 function cmdRes() {
-  const cur = LS.bg[CS.i]?.startsWith('sf:') ? LS.bg[CS.i].slice(3) : '', sel = cur && LS.sf[cur], l = CS.res.length ? CS.res : sel ? [{ id: cur, ...sel }] : [];
-  return `${CS.msg ? `<p class="gf" style="padding-top:0" role="status">${esc(CS.msg)}</p>` : ''}${l.length ? `<div class="bgs two">${l.map(c => `<button class="bgt ${c.id === cur ? 'on' : ''}" data-a="csel" data-k="${esc(c.id)}" aria-pressed="${c.id === cur}"><div class="seat"><img src="${esc(sfOk(c.u))}" alt="" loading="lazy"></div><small>${esc(c.n)}<br>Illu: ${esc(c.a)}</small></button>`).join('')}</div>` : ''}${sel && CS.art !== sel.n ? `<div class="btns" style="margin-top:12px"><button class="btn sec" data-a="cart">Andere Illustrationen zeigen</button></div>` : ''}`;
+  const at = cur(CS.i).bg, cid = at?.startsWith('sf:') ? at.slice(3) : '', sel = cid && LS.sf[cid], l = CS.res.length ? CS.res : sel ? [{ id: cid, ...sel }] : [];
+  return `${CS.msg ? `<p class="gf" style="padding-top:0" role="status">${esc(CS.msg)}</p>` : ''}${l.length ? `<div class="bgs two">${l.map(c => `<button class="bgt ${c.id === cid ? 'on' : ''}" data-a="csel" data-k="${esc(c.id)}" aria-pressed="${c.id === cid}"><div class="seat"><img src="${esc(sfOk(c.u))}" alt="" loading="lazy"></div><small>${esc(c.n)}<br>Illu: ${esc(c.a)}</small></button>`).join('')}</div>` : ''}${sel && CS.art !== sel.n ? `<div class="btns" style="margin-top:12px"><button class="btn sec" data-a="cart">Andere Illustrationen zeigen</button></div>` : ''}`;
 }
 const cmdDraw = () => { const e = $('#cmdres'); if (e) e.innerHTML = cmdRes(); };
 async function cmdFind(q, uniq) {
@@ -86,11 +96,11 @@ async function cmdFind(q, uniq) {
 const cmdName = q => 'name:"' + q.replace(/["\\]/g, ' ').trim() + '"';
 I.cmdq = v => { CS.q = v; CS.art = ''; clearTimeout(csT); csN++; if (v.trim().length < 3) { CS.res = []; CS.msg = v.trim() ? 'Mindestens drei Buchstaben.' : ''; return cmdDraw(); } csT = setTimeout(() => cmdFind(cmdName(v), 'cards'), 400); };
 A.csel = d => { const c = CS.res.find(x => x.id === d.k); if (!c) return; LS.sf[c.id] = { n: c.n, a: c.a, u: c.u }; setSlot(CS.i, { bg: 'sf:' + c.id }); const used = new Set([...LS.bg, ...Object.values(LS.prof).map(p => p.bg), ...(L?.p.map(p => p.bg) || [])]); for (const k in LS.sf) if (!used.has('sf:' + k)) delete LS.sf[k]; saveLS(); refresh(); };
-A.cart = () => { const s = LS.sf[LS.bg[CS.i].slice(3)]; CS.art = s.n; cmdFind('!"' + s.n.replace(/"/g, '') + '"', 'art'); };
+A.cart = () => { const s = LS.sf[cur(CS.i).bg.slice(3)]; CS.art = s.n; cmdFind('!"' + s.n.replace(/"/g, '') + '"', 'art'); }
 A.pcolr = d => { setSlot(+d.n, { col: d.k }); refresh(); };
 A.pbg = d => { setSlot(+d.n, { bg: d.k }); refresh(); };
 A.pknown = d => { const i = +d.n; names[i] = d.k; saveNames(); const p = prof(d.k); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); } refresh(); };
-A.pimgdel = d => { const i = +d.n, id = LS.bg[i].slice(4); own.splice(own.indexOf(id), 1); ls.set('imgs', own); try { localStorage.removeItem('mtgc.img.' + id); } catch { } LS.bg = LS.bg.map(b => b === 'own:' + id ? 'sym' : b); for (const k in LS.prof) if (LS.prof[k].bg === 'own:' + id) LS.prof[k].bg = 'sym'; saveLS(); refresh(); };
+A.pimgdel = d => { const i = +d.n, id = cur(i).bg.slice(4); own.splice(own.indexOf(id), 1); ls.set('imgs', own); try { localStorage.removeItem('mtgc.img.' + id); } catch { } LS.bg = LS.bg.map(b => b === 'own:' + id ? 'sym' : b); for (const k in LS.prof) if (LS.prof[k].bg === 'own:' + id) LS.prof[k].bg = 'sym'; saveLS(); if (L) { L.p.forEach(p => { if (p.bg === 'own:' + id) p.bg = 'sym'; }); saveGame(); if (live) openLife(); } refresh(); };
 document.addEventListener('change', async e => {
   if (e.target.id === 'pnm') { const i = +e.target.dataset.n, p = prof(names[i]); if (p) { LS.col[i] = p.col; LS.bg[i] = p.bg; saveLS(); setTimeout(refresh, 250); } else setSlot(i, {}); }
   if (e.target.id !== 'pfile' || !e.target.files[0]) return;
@@ -106,6 +116,8 @@ document.addEventListener('change', async e => {
 const _close = closeSheet; closeSheet = () => { const was = !!sheetFn; _close(); if (was && ready && tab === 'life' && stacks.life.length === 1 && !$('#life').classList.contains('open')) { keep(); render(); } }; A.close = () => closeSheet();
 
 // ---- Partie
+// Läuft schon eine Partie, erst nachfragen
+const startGame = o => L?.log.length ? ask('Neue Partie starten?', `Die laufende Partie (${L.p.map(p => p.name + ' ' + p.life).join(', ')}) wird ohne Ergebnis verworfen.`, 'Neu starten', () => newGame(o)) : newGame(o);
 function newGame(o) {
   L = { id: uid(), at: Date.now(), p: o.names.map((name, i) => ({ name, col: o.col[i], bg: o.bg?.[i] || prof(name)?.bg || 'sym', life: o.start, cmd: {}, pk: o.pk?.[i] || [], ms: 0, tn: 0 })), start: o.start, cmd: o.cmd, seat: LS.seat, timer: LS.timer, turn: null, cur: 0, pause: false, first: null, log: [], match: o.match || null, draft: o.draft || null, fresh: true, asked: false };
   saveGame(); closeSheet(); openLife();
@@ -122,8 +134,10 @@ async function wakeOn() {
 function wakeOff() { try { wake?.release(); } catch { } wake = null; wakeV?.pause(); wakeOk = false; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeOn(); });
 
+let isWide = false;
 function openLife() {
-  const n = L.p.length, side = n > 2 && L.seat === 'side', el = $('#life');
+  isWide = innerWidth > innerHeight;
+  const n = L.p.length, side = n > 2 && L.seat === 'side' && innerHeight > innerWidth, el = $('#life');
   const rot = n === 2 ? [180, 0] : side ? (n === 3 ? [90, -90, 0] : [90, -90, 90, -90]) : (n === 3 ? [180, 180, 0] : [180, 180, 0, 0]);
   const tpl = n === 2 ? '1fr 1fr / minmax(0,1fr)' : n === 3 ? '1.25fr 1fr / minmax(0,1fr) minmax(0,1fr)' : '1fr 1fr / minmax(0,1fr) minmax(0,1fr)', wide = i => n === 3 && i === 2 ? 'grid-column:1/3;' : '';
   el.style.gridTemplate = tpl; el.style.setProperty('--hy', n === 3 ? 'calc(var(--st) + (100% - var(--st)) * .555)' : 'calc(50% + var(--st) / 2)');
@@ -134,7 +148,7 @@ function openLife() {
     <div class="nm">${esc(p.name)}</div><div class="dl"></div><div class="num" aria-live="polite"></div>
     <button class="tm" data-a="turn" data-n="${i}"></button>
     ${L.cmd ? `<button class="cb" data-a="cmopen" data-n="${i}" aria-label="Commander-Schaden an ${esc(p.name)}"><span class="cbs"></span><i class="bigc">${ic('C', 22)}</i></button>` : ''}<div class="flash"></div></div>
-    ${L.cmd ? `<div class="cm"><div class="cg" style="grid-template:${tpl}">${board}</div><button class="cx" data-a="cmclose" data-n="${i}" style="top:${n === 3 ? 55.5 : 50}%" aria-label="Fertig">${ic('check', 24)}</button></div>` : ''}</section>`;
+    ${L.cmd ? `<div class="cm r${rot[i] === -90 ? 270 : rot[i]}" role="group" aria-label="Commander-Schaden an ${esc(p.name)}"><div class="in ct_"><b class="ch">Commander-Schaden</b></div><div class="cw"><div class="cg" style="grid-template:${tpl}">${board}</div><button class="cx" data-a="cmclose" data-n="${i}" style="top:${n === 3 ? 55.5 : 50}%" aria-label="Fertig">${ic('check', 24)}</button></div></div>` : ''}</section>`;
   }).join('') + `<div id="hub"><button data-a="roll" class="${L.fresh ? 'hot' : ''}" aria-label="Zufällig auslosen, wer anfängt">${ic('dice')}</button><button data-a="lmenu" aria-label="Menü">${ic('menu')}</button></div>`;
   el.classList.add('open'); L.p.forEach((_, i) => drawP(i)); drawT(); wakeOn();
 }
@@ -144,7 +158,7 @@ function drawP(i) {
   const e = pel(i), p = L.p[i]; if (!e) return;
   const r = e.getBoundingClientRect(), s = e.classList.contains('side'), w = s ? r.height : r.width, h = s ? r.width : r.height, len = String(p.life).length;
   e.style.setProperty('--fs', Math.round(Math.min(h * .58, w / (len * .62 + 1.1), 210)) + 'px');
-  $('.num', e).textContent = p.life; e.classList.toggle('dead', lost(p)); e.classList.toggle('first', L.first === i);
+  $('.num', e).textContent = String(p.life).replace('-', '−'); e.classList.toggle('dead', lost(p)); e.classList.toggle('first', L.first === i);
   if (L.cmd) $('.cbs', e).innerHTML = L.p.map((q, j) => p.cmd[j] ? `<i class="${q.col}">${p.cmd[j]}</i>` : '').join('');
   e.querySelectorAll('[data-v]').forEach(b => { const v = p.cmd[b.dataset.j] || 0; b.textContent = v; b.classList.toggle('kill', v >= 21); });
 }
@@ -181,9 +195,9 @@ let endT; function checkEnd() {
   el.addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b && e.detail === 0) act(b, 1); }); // Tastatur
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-  addEventListener('resize', () => { if (el.classList.contains('open')) L.p.forEach((_, i) => drawP(i)); });
+  addEventListener('resize', () => { if (!el.classList.contains('open')) return; const w = innerWidth > innerHeight; if (w !== isWide) openLife(); else L.p.forEach((_, i) => drawP(i)); });
 }
-A.cmopen = d => $('.cm', pel(d.n)).classList.add('on');
+A.cmopen = d => $('.cm', pel(d.n)).classList.add('on');   // eigene Karte bleibt unscharf dahinter sichtbar
 A.cmclose = d => $('.cm', pel(d.n)).classList.remove('on');
 
 // ---- Zug-Timer: läuft nur, solange der Zähler offen ist
@@ -213,7 +227,7 @@ A.roll = () => {
 A.lmenu = () => sheet('Partie', () => `<div class="list">
   <button class="row act" data-a="undo" ${L.log.length ? '' : 'disabled style="opacity:.4"'}><span class="t">Letzte Änderung zurücknehmen</span></button>
   <button class="row act" data-a="roll"><span class="t">Auslosen, wer anfängt</span></button><button class="row act" data-a="dice"><span class="t">Würfel und Münze</span>${chev}</button>
-  <button class="row act" data-a="llog"><span class="t">Verlauf</span>${chev}</button></div>
+  <button class="row act" data-a="lbg"><span class="t">Hintergrund ändern</span>${chev}</button><button class="row act" data-a="llog"><span class="t">Verlauf</span>${chev}</button></div>
   <div class="gh">Zug-Timer</div><div class="list">${sw('ttog', L.timer, 'Timer anzeigen', 'Tippe auf die Zeit, um den Zug weiterzugeben')}${L.timer && L.turn !== null ? `<button class="row act" data-a="tpause">${L.pause ? 'Fortsetzen' : 'Pausieren'}</button>` : ''}</div><p class="gf">${wakeOk ? 'Das Display bleibt an, solange der Zähler offen ist.' : 'Dein Browser erlaubt der App nicht, das Display wach zu halten. Stelle die automatische Sperre in den iPhone-Einstellungen höher.'}</p>
   <div class="gh">Partie beenden</div><div class="list"><button class="row act" data-a="lwin"><span class="t">Ergebnis eintragen</span>${chev}</button>
   <button class="row act" data-a="lreset"><span class="t">Partie zurücksetzen<small>Von vorn beginnen, ohne Ergebnis einzutragen</small></span></button>
@@ -223,10 +237,11 @@ A.undo = () => {
   if (l.k === 'cmd') { p.cmd[l.j] -= l.d; p.life += l.d; } else p.life -= l.d;
   drawP(l.i); saveGame(); checkEnd(); closeSheet(); toast('Zurückgenommen');
 };
-A.lreset = () => ask('Partie zurücksetzen?', 'Achtung: Der aktuelle Stand wird gelöscht, mit Commander-Schaden, Verlauf und Zug-Timer. Es wird kein Ergebnis eingetragen. Spieler und Decks bleiben gleich.', 'Stand löschen und neu anfangen', () => newGame({ names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: L.match, draft: L.draft }));
+A.lreset = () => ask('Partie zurücksetzen?', 'Achtung: Der Stand wird gelöscht und kein Ergebnis eingetragen. Spieler und Decks bleiben gleich.', 'Zurücksetzen', () => newGame({ names: L.p.map(p => p.name), col: L.p.map(p => p.col), bg: L.p.map(p => p.bg), pk: L.p.map(p => p.pk), start: L.start, cmd: L.cmd, match: L.match, draft: L.draft }));
 A.lexit = () => { closeSheet(); closeLife(); };
-A.lend = () => { L = null; saveGame(); closeSheet(); $('#life').classList.remove('open'); wakeOff(); refresh(); };
-A.lwin = () => sheet('Wer hat gewonnen?', () => `<div class="btns">${L.p.map((p, i) => `<button class="btn" data-a="lwon" data-n="${i}">${esc(p.name)}</button>`).join('')}${L.match ? '' : '<button class="btn sec" data-a="lwon" data-n="-1">Unentschieden</button>'}</div>`);
+const endGame = () => { L = null; saveGame(); $('#life').classList.remove('open'); wakeOff(); refresh(); };
+A.lend = () => L.log.length ? ask('Partie verwerfen?', 'Der Stand wird gelöscht und kein Ergebnis eingetragen.', 'Verwerfen', endGame) : (closeSheet(), endGame());
+A.lwin = () => sheet('Wer gewinnt?', () => `<div class="list">${L.p.map((p, i) => `<button class="row" data-a="lwon" data-n="${i}"><span class="pip big ${p.col}">${gl(p.col)}</span><span class="t">${esc(p.name)}</span><span class="r">${String(p.life).replace('-', '−')}</span></button>`).join('')}</div>${L.match ? '' : '<div class="list" style="margin-top:14px"><button class="row act" data-a="lwon" data-n="-1">Unentschieden</button></div>'}`, 'Abbrechen');
 const winSheet = i => sheet('Partie zu Ende', () => `<div class="won"><span class="pip ${L.p[i].col}">${gl(L.p[i].col)}</span><h2>${esc(L.p[i].name)} gewinnt</h2></div><div class="btns"><button class="btn" data-a="lwon" data-n="${i}">Ergebnis eintragen</button><button class="btn sec" data-a="close">Weiterspielen</button></div>`);
 let rem = null;
 A.lwon = d => {
