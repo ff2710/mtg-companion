@@ -111,15 +111,22 @@ function finishDraft() {
   logDeal(d.id, d.names, d.taken);
   keep(); stacks.draft = [stacks.draft[0], { v: 'dres', id: d.id }]; render('push'); if (d.mode === 'random') roll();
 }
-// Zufallspacks laufen wie bei einem Automaten durch und bleiben nacheinander stehen
-function roll() {
-  if (reduced()) return; const ts = [...document.querySelectorAll('#page .tile')], all = Object.keys(P), gap = Math.min(220, 1300 / ts.length);
-  ts.forEach((t, i) => {
-    const n = 9 + Math.min(i, 5), real = t.querySelector('.face'), bd = t.querySelector('.bd'), w = document.createElement('span'); w.className = 'reel';
-    w.innerHTML = `<span>${real.outerHTML}${Array.from({ length: n }, () => face(P[all[rnd(all.length)]]).replace(/<img.*?>/, '')).join('')}</span>`;
-    t.append(w); if (bd) bd.style.visibility = 'hidden';
-    const a = w.firstChild.animate([{ transform: `translateY(${-100 * n / (n + 1)}%)` }, { transform: 'none' }], { duration: 900 + i * gap, easing: 'cubic-bezier(.15,.55,.25,1)', fill: 'both' });
-    a.onfinish = () => { w.remove(); if (bd) bd.style.visibility = ''; t.animate([{ transform: 'none' }, { transform: 'scale(1.05)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' }); };
+// Zufallspacks: das Bild in jeder Karte wechselt schnell durch, wird langsamer und bleibt nacheinander stehen
+async function roll() {
+  if (reduced()) return;
+  const ts = [...document.querySelectorAll('#page .tile')], own = ts.map(t => t.dataset.id), pool = shuffle(Object.keys(P).filter(i => !own.includes(i) && P[i].set === P[own[0]]?.set)), cand = [...own, ...pool.slice(0, 8)];
+  const runs = ts.map((t, i) => { // Karten liegen im festen Rahmen übereinander, sichtbar ist immer nur eine
+    const w = document.createElement('span'); w.className = 'mix'; w.innerHTML = shuffle(cand.filter(c => c !== own[i])).slice(0, 7).map(c => face(P[c]).replace('loading="lazy"', '')).join('');
+    t.querySelector('.face').append(w); t.classList.add('run'); return { t, w };
+  });
+  const imgs = [...document.querySelectorAll('#page .tile img')], ok = new Set(); // erst los, wenn Bilder da sind, höchstens kurz warten
+  await Promise.race([Promise.all(imgs.map(m => m.decode().then(() => ok.add(m), () => { }))), new Promise(r => setTimeout(r, 900))]);
+  const gap = Math.min(260, 1500 / ts.length);
+  runs.forEach(async ({ t, w }, i) => {
+    let l = [...w.children]; const ph = l.filter(f => ok.has(f.querySelector('img'))); if (ph.length > 1) l = ph; // Fotos und Zeichnungen nicht mischen
+    const slow = [110, 150, 200, 260], fast = Math.round((500 + i * gap) / 70), all = [...Array(fast).fill(70), ...slow];
+    for (let k = 0; k < all.length; k++) { l[(k + l.length - 1) % l.length].classList.remove('on'); l[k % l.length].classList.add('on'); await new Promise(r => setTimeout(r, all[k])); if (!t.isConnected) return; }
+    w.remove(); t.classList.remove('run'); t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   });
 }
 A.dopen = ({ id }) => go('dres', { id });
