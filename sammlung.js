@@ -63,18 +63,19 @@ async function fetchCards(ids, step = () => {}) {
   if (ids.length) await saveC();
   return miss;
 }
-// ---- Game Changers: offizielle Commander-Liste von Wizards, über Scryfall. Sie ändert sich mehrmals im Jahr, deshalb
-// eine eigene Liste, die wöchentlich neu geholt wird. Bis sie da ist, gilt das Kennzeichen in den Kartendaten (gc).
-let GC = null, gcBusy = false; // { at, n: Set mit Kartennamen }
+// ---- Commander: Game Changers und gebannte Karten, offizielle Listen über Scryfall. Sie ändern sich mehrmals im Jahr,
+// deshalb eigene Listen, die wöchentlich neu geholt werden. Bis sie da sind, gelten die Angaben in den Kartendaten (gc, l).
+let GC = null, gcBusy = false; // { at, n: Game Changers, b: gebannt }, beides Set mit Kartennamen
 const isGC = n => GC ? GC.n.has(n) : !!N[n]?.gc;
+const isBan = n => GC ? GC.b.has(n) : N[n]?.l?.[0] === 'b';
 async function loadGC() {
   if (gcBusy || kState !== 'ok' || !(K.items.length || K.decks.length)) return; gcBusy = true;
+  const names_ = async q => { const n = []; let u = 'cards/search?unique=cards&q=' + encodeURIComponent(q); while (u) { const r = await sf(u); if (!r.ok) throw 0; const j = await r.json(); n.push(...j.data.map(c => c.name)); u = j.has_more ? j.next_page : ''; } return n; };
   try {
-    if (!GC) { const s = await dbGet('gc'); if (s?.n?.length) { GC = { at: s.at, n: new Set(s.n) }; refresh(); } }
+    if (!GC) { const s = await dbGet('gc'); if (s?.n?.length && s.b?.length) { GC = { at: s.at, n: new Set(s.n), b: new Set(s.b) }; refresh(); } }
     if (!GC || Date.now() - GC.at > 7 * 864e5) {
-      const n = []; let u = 'cards/search?unique=cards&q=' + encodeURIComponent('is:gamechanger');
-      while (u) { const r = await sf(u); if (!r.ok) throw 0; const j = await r.json(); n.push(...j.data.map(c => c.name)); u = j.has_more ? j.next_page : ''; }
-      if (n.length) { GC = { at: Date.now(), n: new Set(n) }; refresh(); await dbSet('gc', { at: GC.at, n }); }
+      const n = await names_('is:gamechanger'), b = await names_('banned:commander');
+      if (n.length && b.length) { GC = { at: Date.now(), n: new Set(n), b: new Set(b) }; refresh(); await dbSet('gc', { at: GC.at, n, b }); }
     }
   } catch { } // ohne Netz bleibt der letzte Stand
   gcBusy = false;

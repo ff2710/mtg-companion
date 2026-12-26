@@ -772,13 +772,13 @@ button.list { display: block; width: 100%; text-align: left; }
 .pile .tile.off img { opacity: 1; filter: brightness(.45); }
 .pile .mk.st_ { top: 6px; right: 6px; bottom: auto; left: auto; min-width: 22px; } .pile .mk.st_ > span, .pile .tile:not(:last-child) .mk.eur { display: none; }
 
-/* ---- Game Changer: Gold auf dunkel in Listen, Weiß auf Gold über Kartenbildern und auf der Kartenseite */
-:root { --gcbg: #96691c; } /* dunkleres Gold, damit Weiß darauf gut lesbar ist */
+/* ---- Game Changer (gold) und gebannt (rot): farbig auf dunkel in Listen, Weiß auf Farbe über Kartenbildern und auf der Kartenseite */
+.gc { --flag: var(--gold); --flagbg: #96691c; } .ban { --flag: var(--red); --flagbg: #b3261e; } /* Flächen dunkel genug für weiße Schrift */
 .kc em.g { display: flex; align-items: center; gap: 6px; }
 .kc em.g > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.kc em.g .ic { flex: none; color: var(--gold); }
-.mk.gcm { top: 14%; left: 6px; min-width: 0; width: 22px; height: 22px; padding: 0; /* unter der Titelzeile */ background: var(--gcbg); }
-.mk.gcm svg.ic { color: #fff; }
-.gcp { display: flex; justify-content: center; margin: var(--s2) 0; }
-.gcp span { display: inline-flex; align-items: center; gap: 6px; padding: 5px var(--s3) 5px 10px; border-radius: var(--r-full); background: var(--gcbg); color: #fff; font-size: var(--fs-s); font-weight: 600; }
-.pile .mk.gcm { top: 11.5%; left: 7%; width: 20px; height: 20px; }
+.kc em.g .ic { flex: none; color: var(--flag); }
+.mk.flag { top: 14%; left: 6px; min-width: 0; width: 22px; height: 22px; padding: 0; background: var(--flagbg); } /* unter der Titelzeile */
+.mk.flag svg.ic { color: #fff; }
+.flagp { display: flex; justify-content: center; margin: var(--s2) 0; }
+.flagp span { display: inline-flex; align-items: center; gap: 6px; padding: 5px var(--s3) 5px 10px; border-radius: var(--r-full); background: var(--flagbg); color: #fff; font-size: var(--fs-s); font-weight: 600; }
+.pile .mk.flag { top: 11.5%; left: 7%; width: 20px; height: 20px; }

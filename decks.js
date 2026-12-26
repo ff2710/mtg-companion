@@ -46,7 +46,8 @@ function issues(d) {
   if (cmd && q > 100) out.push(['Zu viele Karten', `${q - 100} zu viel`]); // zu wenige zeigt schon „91 von 100“
   const names = deckNames(d), card_ = n => lineCard(d.list.find(l => l.n === n)), show = l => l.slice(0, 3).map(n => esc(frontName(n))).join(', ') + (l.length > 3 ? ` und ${l.length - 3} weitere` : '');
   const many = names.filter(n => need(d, n) > max && !isBasic(card_(n)) && !/A deck can have/.test(card_(n)?.o || '')); if (many.length) out.push([`Öfter als ${max}×`, show(many)]);
-  const ban = names.filter(n => 'nb'.includes(card_(n)?.l?.[k] || 'j')); if (ban.length) out.push([`Nicht erlaubt in ${fmtName(d.fmt)}`, show(ban)]);
+  const ban = names.filter(n => { const x = card_(n)?.l?.[k] || 'j'; return cmd && GC ? GC.b.has(n) || x === 'n' : 'nb'.includes(x); }); // für Commander gilt die frische Liste
+  if (ban.length) out.push([`Nicht erlaubt in ${fmtName(d.fmt)}`, show(ban)]);
   if (cmd && cmdOf(d).length) { const cc = cmdCol(d), off = names.filter(n => [...(card_(n)?.ci || '')].some(c => !cc.has(c))); if (off.length) out.push(['Falsche Farben', show(off)]); }
   if (!cmd && sum(d.list.filter(l => l.b === 'side'), l => l.q) > 15) out.push(['Sideboard zu groß', 'Höchstens 15 Karten.']);
   return out;
@@ -111,7 +112,7 @@ function lineState(d, l) {
 const lineRow = (d, l, edit) => { const c = lineCard(l), [i, t] = lineState(d, l); return edit
   ? `<div class="row kc${l.q ? '' : ' zero'}">${thumb(l.sid)}<span class="t">${nameIn(d, l.n)}<small class="st">${i ? ic(i, 14) : ''}${t}</small></span>${stepper(l.q, 'dq', { id: d.id, n: l.n, b: l.b })}</div>`
   : `<button class="row kc" data-a="dline" data-id="${d.id}" data-n="${esc(l.n)}" data-b="${l.b}">${thumb(l.sid)}<span class="t">${nameIn(d, l.n)}<small class="st">${i ? ic(i, 14) : ''}${t}</small></span><span class="r"><span class="mp">${c ? mana(c.m) : ''}${lineP(l) ? `<span class="pr">${euro(lineP(l))}</span>` : ''}</span><b class="qty">${l.q}</b></span></button>`; };
-const lineTile = (d, l) => { const [i, t] = lineState(d, l); return `<button class="tile kt${i === 'minus' || i === 'mix' ? ' off' : ''}" data-a="dline" data-id="${d.id}" data-n="${esc(l.n)}" data-b="${l.b}" aria-label="${esc(frontName(l.n))}, ${l.q}, ${t}${gcMark(d, l.n) && ', Game Changer'}">${gcMark(d, l.n)}<img src="${cardImg(l.sid)}" alt="" loading="lazy">${l.q > 1 ? `<span class="mk nr">${l.q}</span>` : ''}${i === 'minus' || i === 'mix' ? `<span class="mk st_">${ic(i, 14)}<span>${t}</span></span>` : DV.sort === 'price' && lineP(l) ? `<span class="mk eur">${euro(lineP(l))}</span>` : ''}</button>`; };
+const lineTile = (d, l) => { const [i, t] = lineState(d, l); return `<button class="tile kt${i === 'minus' || i === 'mix' ? ' off' : ''}" data-a="dline" data-id="${d.id}" data-n="${esc(l.n)}" data-b="${l.b}" aria-label="${esc(frontName(l.n))}, ${l.q}, ${t}${(f => f && ', ' + FLAG[f])(flagIn(d, l.n))}">${flagMark(d, l.n)}<img src="${cardImg(l.sid)}" alt="" loading="lazy">${l.q > 1 ? `<span class="mk nr">${l.q}</span>` : ''}${i === 'minus' || i === 'mix' ? `<span class="mk st_">${ic(i, 14)}<span>${t}</span></span>` : DV.sort === 'price' && lineP(l) ? `<span class="mk eur">${euro(lineP(l))}</span>` : ''}</button>`; };
 // Stapel wie in Moxfield: zwei Spalten, jede Gruppe kommt in die kürzere
 const pileCols = p => { const h = [0, 0], c = ['', '']; for (const [n, x] of p) { const k = h[0] <= h[1] ? 0 : 1; h[k] += n; c[k] += x; } return `<div class="piles"><div>${c[0]}</div><div>${c[1]}</div></div>`; };
 V.deck = ({ id }) => {
@@ -148,7 +149,7 @@ A.dline = ({ id, n, b }) => {
   let zone = b; const d = deckById(id), get = () => d.list.find(x => x.n === n && x.b === zone);
   dl = { id, n, set: z => { const l = get(), o = d.list.find(x => x.n === n && x.b === z); if (!l || z === zone) return; if (o) { o.q += l.q; d.list.splice(d.list.indexOf(l), 1); } else l.b = z; zone = z; syncDeck(d); saveDecks(); } };
   sheet(frontName(n), () => { const l = get(); if (!l) return `<p class="sub mid">Nicht mehr im Deck</p>`; const c = lineCard(l);
-    return `${cardPic(l.sid, n)}${gcPill(n)}<p class="sub mid">${where(n)}</p>${list(`<div class="row"><span class="t">Im Deck</span>${stepper(l.q, 'dq', { id, n, b: zone })}</div>`, `<div class="segrow">${seg('dzone', zone, ZONES.filter(z => z[0] !== (d.fmt === 'commander' ? 'side' : 'cmd') || z[0] === zone).map(([k, t]) => [k, k === 'main' ? 'Deck' : k === 'side' ? 'Side' : t]), '', 'Bereich')}</div>`,
+    return `${cardPic(l.sid, n)}${flagPill(n)}<p class="sub mid">${where(n)}</p>${list(`<div class="row"><span class="t">Im Deck</span>${stepper(l.q, 'dq', { id, n, b: zone })}</div>`, `<div class="segrow">${seg('dzone', zone, ZONES.filter(z => z[0] !== (d.fmt === 'commander' ? 'side' : 'cmd') || z[0] === zone).map(([k, t]) => [k, k === 'main' ? 'Deck' : k === 'side' ? 'Side' : t]), '', 'Bereich')}</div>`,
       b !== 'cmd' && row({ a: 'drole', d: { id, n }, icon: 'flag', text: 'Aufgabe', end: ROLES.find(r => r[0] === roleOf(l))[1], nav: 1 }), row({ a: 'dprint', d: { id, n, b: zone }, icon: 'image', text: 'Andere Ausgabe', end: C[l.sid] ? esc(C[l.sid].s.toUpperCase()) : '', nav: 1 }),
       row({ a: 'dcover', d: { id, sid: l.sid }, icon: 'image', text: 'Als Titelbild nehmen', end: coverOf(d) === l.sid ? ic('check', 22) : '' }), row({ a: 'kcard', d: { n, id: l.sid }, icon: 'album', text: 'Karte öffnen', nav: 1 }))}${c?.o ? `<p class="gf oracle">${rules(c.o)}</p>` : ''}`; });
 };
@@ -251,4 +252,4 @@ A.fagain = () => findAll();
 A.fsrc = d => { FS.src = d.k; top_().lim = 0; refresh(); if (d.k === 'all' && FS.q) findAll(); };
 A.ffit = () => { FS.fit = !FS.fit; refresh(); };
 A.fq = d => { const k = deckById(top_().id), l = k.list.find(x => x.n === d.n && x.b !== 'maybe'); setLine(k, d.n, l?.sid || itemsOf(d.n)[0]?.sid || d.id, (l?.q || 0) + +d.d, l?.b || 'main'); saveK(); saveC(); refresh(); };
-A.fcard = d => sheet(frontName(d.n), () => `${cardPic(d.id, d.n)}${gcPill(d.n)}<p class="sub mid">${where(d.n)}</p>${N[d.n]?.o ? `<p class="gf oracle">${rules(N[d.n].o)}</p>` : ''}`);
+A.fcard = d => sheet(frontName(d.n), () => `${cardPic(d.id, d.n)}${flagPill(d.n)}<p class="sub mid">${where(d.n)}</p>${N[d.n]?.o ? `<p class="gf oracle">${rules(N[d.n].o)}</p>` : ''}`);
