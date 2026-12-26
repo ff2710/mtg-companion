@@ -5,7 +5,7 @@
    Bilder und Symbolschriften: einmal geladen, danach aus dem Speicher.
    Neue Datei in der App? Hier in FILES eintragen. */
 const APP = 'mtgc-app-v2', IMG = 'mtgc-bilder-v1';
-const FILES = ['./', 'styles.css', 'core.js', 'ui.js', 'szene.js', 'walkers.js', 'life.js', 'packs.js', 'draft.js', 'turnier.js', 'statistik.js', 'jumpstart.js', 'sammlung.js', 'karten.js', 'decks.js', 'kaufliste.js', 'scanner.js', 'start.js', 'data.json', 'manifest.webmanifest', 'icon-192.png'];
+const FILES = ['./', 'styles.css', 'core.js', 'ui.js', 'szene.js', 'walkers.js', 'life.js', 'packs.js', 'draft.js', 'turnier.js', 'statistik.js', 'jumpstart.js', 'sammlung.js', 'preise.js', 'karten.js', 'decks.js', 'kaufliste.js', 'scanner.js', 'start.js', 'data.json', 'manifest.webmanifest', 'icon-192.png'];
 const FONTS = ['mana-font@1.18.0/css/mana.min.css', 'keyrune@3.20.0/css/keyrune.min.css'].map(x => 'https://cdn.jsdelivr.net/npm/' + x);
 
 async function fetchAll() { // alles oder nichts

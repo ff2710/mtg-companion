@@ -12,7 +12,6 @@ function buyList() { // -> [{ n, sid, q, for: [Decknamen] }]
   return out;
 }
 const readyList = () => K.decks.filter(d => d.built).map(d => ({ d, l: deckNames(d).map(n => ({ n, q: Math.min(need(d, n) - inDeckQ(n, d.id), freeQ(n)) })).filter(x => x.q > 0) })).filter(x => x.l.length);
-const cheap = n => N[n]?.eur || 0;
 const BS = [['deck', 'Deck'], ['price', 'Preis'], ['name', 'Name']];
 function buyPage() {
   const l = buyList(), total = sum(l, x => cheap(x.n) * x.q), noP = l.filter(x => !cheap(x.n)).length, by = KF.buy || 'deck';
@@ -22,7 +21,7 @@ function buyPage() {
   const f = K.decks.some(d => d.nobuy) || K.share, opt = K.decks.length > 1 ? `<button class="fbtn${f ? ' on' : ''}" data-a="bopt" aria-label="Ordnen und Decks wählen">${ic('filter')}</button>` : '';
   if (!l.length) return empty('check', K.decks.length ? 'Nichts zu kaufen' : 'Noch keine Kaufliste', K.decks.length ? (f ? 'Für die gewählten Decks ist jede Karte da.' : 'Für alle Decks ist jede Karte da.') : 'Plane ein Deck. Was dir dafür fehlt, sammelt sich hier.', K.decks.length ? f ? btn('Auswahl ändern', 'bopt', { art: 'sec' }) : '' : btn('Deck planen', 'dnew', { art: 'sec' }));
   return `<div class="sumbox"><span><b>${sum(l, x => x.q)}</b><small>${sum(l, x => x.q) === 1 ? 'Karte' : 'Karten'}</small></span><span><b>${total ? '≈ ' + euro(total) : '–'}</b><small>${noP ? `${noP} ohne Preis` : 'günstigste bekannte Ausgabe'}</small></span>${opt}</div>
-  ${btns(btn('Für Cardmarket kopieren', 'bcm', { icon: 'text' }))}${groups.map(([g, x]) => gh(esc(g), sum(x, y => y.q)) + list(x.sort(ord).map(r))).join('')}<p class="gf">Tippe auf den Kreis, wenn du eine Karte gekauft hast. Sie kommt dann in die Sammlung und in das Deck, das auf sie wartet.</p>`;
+  ${btns(btn('Für Cardmarket kopieren', 'bcm', { icon: 'text' }))}${groups.map(([g, x]) => gh(esc(g), sum(x, y => y.q)) + list(x.sort(ord).map(r))).join('')}<p class="gf">Tippe auf den Kreis, wenn du eine Karte gekauft hast. Sie kommt dann in die Sammlung und in das Deck, das auf sie wartet. ${srcTx()}</p>`;
 }
 // Freie Karten, die in ein zusammengestelltes Deck gehören. Steht oben in „Decks“
 const readyBox = () => { const l = readyList(); return l.length ? gh('Kann noch ins Deck', sum(l, x => sum(x.l, y => y.q))) + list(l.map(({ d, l }) => row({ a: 'dbuild', d: { id: d.id }, icon: 'album', text: esc(d.name), sub: l.slice(0, 3).map(x => esc(frontName(x.n))).join(', ') + (l.length > 3 ? ` und ${l.length - 3} weitere` : ''), end: `<span class="gold">${sum(l, x => x.q)} einstecken</span>` }))) : ''; };
@@ -33,9 +32,9 @@ A.bdeck = d => { const x = deckById(d.id); x.nobuy = !x.nobuy; saveDecks(); };
 const fillBuilt = n => { for (const d of K.decks) if (d.built) { const x = need(d, n) - inDeckQ(n, d.id); if (x > 0) place(d.id, n, x); } };
 A.bgot = async ({ n, id, q }) => { // gekauft: in die Sammlung, dann in wartende Decks. Rückgängig statt Rückfrage
   if (!C[id]) try { await fetchCards([{ id }]); } catch { } if (!C[id]) return toast('Die Kartendaten fehlen noch. Versuch es gleich noch einmal.', 3500);
-  q = +q; const w = wants()[n], wish = w && { ...w }, i = addItem(id, q), vor = { ...i.in }; if (w && (w.q -= q) < 1) delete K.want[n]; idx = null; fillBuilt(n); saveDecks();
+  q = +q; const w = wants()[n], wish = w && { ...w }, buys = new Map(K.items.map(x => [x.id, x.buy])), i = addItem(id, q), vor = { ...i.in }; if (w && (w.q -= q) < 1) delete K.want[n]; idx = null; fillBuilt(n); saveDecks();
   toast(`${frontName(n)} ist in der Sammlung`, 5000, { text: 'Rückgängig', fn: () => { // nur diesen Kauf zurücknehmen
-    const x = K.items.find(y => y.id === i.id); if (x) { for (const d in x.in) { const z = Math.min(Math.max(0, x.in[d] - (vor[d] || 0)), Math.max(0, used(x) - (x.q - q))); x.in[d] -= z; if (!x.in[d]) delete x.in[d]; } x.q -= q; if (x.q < 1) K.items = K.items.filter(y => y !== x); }
+    const x = K.items.find(y => y.id === i.id); if (x) { for (const d in x.in) { const z = Math.min(Math.max(0, x.in[d] - (vor[d] || 0)), Math.max(0, used(x) - (x.q - q))); x.in[d] -= z; if (!x.in[d]) delete x.in[d]; } x.q -= q; if (buys.get(x.id)) x.buy = buys.get(x.id); if (x.q < 1) K.items = K.items.filter(y => y !== x); }
     if (wish) K.want[n] = wish; idx = null; syncAll(); saveDecks(); } });
 };
 // Cardmarket: eine Karte je Zeile „4 Dark Ritual“, höchstens 150 Einträge je Wunschliste (help.cardmarket.com, geprüft 26.12.2026)

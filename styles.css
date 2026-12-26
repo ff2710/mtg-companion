@@ -735,3 +735,39 @@ button.list { display: block; width: 100%; text-align: left; }
 .sumbox .fbtn { background: var(--raised); }
 .oracle .ms { font-size: 11px; vertical-align: 1px; }
 .kc.zero > :not(.stepper) { opacity: .45; }
+
+/* ---- Preise und Wert */
+:root { --w-deck: #b88a35; --w-free: #8579d6; } /* Ring: in Decks, frei. Auf --card geprüft, auch bei Farbschwäche unterscheidbar */
+.gain { color: var(--dim); font-size: var(--fs-s); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gain.up { color: var(--ok); } .gain.down { color: var(--red); }
+.vv { display: grid; justify-items: end; line-height: 1.3; }
+.vv b { color: var(--ink); font-weight: 600; }
+.mp { display: grid; justify-items: end; gap: 3px; }
+.mp .pr { font-size: var(--fs-s); }
+.wring { position: relative; flex: none; display: block; }
+.wring svg { display: block; width: 100%; transform: rotate(-90deg); }
+.wring circle { fill: none; stroke-width: 5.5; }
+.wring .d { stroke: var(--w-deck); } .wring .f { stroke: var(--w-free); }
+.worth { display: flex; align-items: center; gap: var(--s3); width: 100%; margin: var(--s4) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-l); background: var(--card); text-align: left; }
+.worth .wring { width: 48px; } .worth .wring circle { stroke-width: 10; r: 44px; }
+.worth .t { flex: 1; min-width: 0; display: grid; }
+.worth .t b { font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.worth .r { display: grid; justify-items: end; } .worth .r b { font-weight: 600; font-size: var(--fs-m); } .worth small { color: var(--dim); }
+.wbig { display: grid; place-items: center; margin: var(--s4) 0 var(--s5); }
+.wbig .wring { width: min(220px, 60vw); }
+.wbig .mitte { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
+.wbig .mitte b { font-size: var(--fs-h); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .wbig .mitte small { color: var(--dim); }
+.dot { display: inline-block; width: 10px; height: 10px; margin-right: var(--s2); border-radius: 50%; } .dot.d { background: var(--w-deck); } .dot.f { background: var(--w-free); }
+.mk.eur { top: auto; bottom: 6px; left: 6px; font-weight: 600; font-size: 12px; }
+.dstrip { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 48px; margin: var(--s2) 0 var(--s4); padding: var(--s2) var(--s4); border-radius: var(--r-l); background: var(--card); text-align: left; }
+.dstrip b { flex: none; font-variant-numeric: tabular-nums; }
+.tc { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 9px; color: var(--dim); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.tc span { display: inline-flex; align-items: center; gap: 3px; } .tc .ms { font-size: 13px; }
+.seg + .list { margin-top: var(--s3); }
+.dr { display: grid; justify-items: end; gap: 6px; flex: none; } .dr b { font-size: var(--fs-m); font-variant-numeric: tabular-nums; }
+.piles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s3); align-items: start; }
+.pile .tile + .tile { margin-top: -112%; } /* Bild ist 139 % so hoch wie breit, sichtbar bleibt die Titelzeile */
+.pile .tile { box-shadow: 0 -2px 6px #0006; }
+.pile .mk.nr { top: 6px; left: 6px; right: auto; }
+.pile .tile.off img { opacity: 1; filter: brightness(.45); }
+.pile .mk.st_ { top: 6px; right: 6px; bottom: auto; left: auto; min-width: 22px; } .pile .mk.st_ > span, .pile .tile:not(:last-child) .mk.eur { display: none; }

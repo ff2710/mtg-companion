@@ -1,6 +1,6 @@
 /* Sammlung, Datenteil: eigene Karten, Kartendaten von Scryfall, Import und Export.
    K  { items, decks }   items = Exemplare, je Zeile gleiche Ausgabe und gleicher Zustand:
-        { id, sid Scryfall-ID, n Name, set, no Nummer, q Anzahl, foil '' | 'foil' | 'etched', lang, cond, bin Ordner, at, in { deckId: Anzahl } }
+        { id, sid Scryfall-ID, n Name, set, no Nummer, q Anzahl, foil '' | 'foil' | 'etched', lang, cond, bin Ordner, at, buy Kaufpreis je Karte, in { deckId: Anzahl } }
         frei = q minus alles, was in Decks steckt. decks: siehe decks.js.
    C  Kartendaten nach Scryfall-ID, N dieselben nach Kartenname. Reiner Zwischenspeicher, lässt sich jederzeit neu laden.
    Beides liegt in IndexedDB, weil tausende Karten nicht in den kleinen localStorage passen. */
@@ -27,7 +27,7 @@ async function saveK() { // sofort sichern; was währenddessen dazukommt, folgt 
   while (kDirty) { kDirty = false; await dbSet('k', K); } kBusy = false;
 }
 const saveC = () => { const keep = new Set([...K.items.map(i => i.sid), ...K.decks.flatMap(d => d.list.map(l => l.sid)), ...Object.values(K.want || {}).map(w => w.sid)]); return dbSet('c', Object.fromEntries(Object.entries(C).filter(([id]) => keep.has(id)))); }; // Suchtreffer nicht aufheben
-function indexC() { N = {}; for (const id in C) { const c = C[id]; if (!N[c.n] || (c.eur && (!N[c.n].eur || c.eur < N[c.n].eur))) N[c.n] = c; } }
+function indexC() { N = {}; for (const id in C) { const c = C[id]; p = eurOf(c), o = N[c.n] && eurOf(N[c.n]); if (!N[c.n] || (p && (!o || p < o))) N[c.n] = c; } }
 async function loadK() {
   let k, c; try { if (!await db) throw 0; [k, c] = await Promise.all(['k', 'c'].map(x => dbDo('readonly', s => s.get(x)))); } catch { kState = 'err'; return; }
   kState = 'ok'; if (k?.items) K = k; const u = await dbGet('undo'); if (u && Date.now() - u.at < 864e5) undoK = u.k; if (c) C = c; idx = null; indexC(); }
@@ -36,7 +36,7 @@ async function loadK() {
 const FMT = [['commander', 'Commander'], ['standard', 'Standard'], ['pioneer', 'Pioneer'], ['modern', 'Modern'], ['pauper', 'Pauper'], ['legacy', 'Legacy'], ['free', 'Ohne Format']];
 function slim(c) { // nur was die App braucht
   const f = c.card_faces || [], two = !!f[0]?.image_uris;
-  return { id: c.id, n: c.name, m: c.mana_cost || f.map(x => x.mana_cost).filter(Boolean).join(' // '), v: c.cmc || 0, t: c.type_line || f[0]?.type_line || '', o: c.oracle_text || f.map(x => x.oracle_text).join('\n//\n'), ci: (c.color_identity || []).join(''), r: c.rarity, s: c.set, sn: c.set_name, no: c.collector_number, eur: +(c.prices?.eur || 0), eurf: +(c.prices?.eur_foil || 0), two, by: c.artist || '', pm: (c.produced_mana || []).join(''), l: FMT.slice(0, 6).map(([k]) => ({ legal: 'j', banned: 'b', restricted: 'r' })[c.legalities?.[k]] || 'n').join(''), at: Date.now() };
+  return { id: c.id, n: c.name, m: c.mana_cost || f.map(x => x.mana_cost).filter(Boolean).join(' // '), v: c.cmc || 0, t: c.type_line || f[0]?.type_line || '', o: c.oracle_text || f.map(x => x.oracle_text).join('\n//\n'), ci: (c.color_identity || []).join(''), r: c.rarity, s: c.set, sn: c.set_name, no: c.collector_number, eur: +(c.prices?.eur || 0), eurf: +(c.prices?.eur_foil || 0), cm: c.cardmarket_id || 0, gc: +!!c.game_changer, two, by: c.artist || '', pm: (c.produced_mana || []).join(''), l: FMT.slice(0, 6).map(([k]) => ({ legal: 'j', banned: 'b', restricted: 'r' })[c.legalities?.[k]] || 'n').join(''), at: Date.now() };
 }
 const cardImg = (id, size = 'normal', side = 'front') => `https://cards.scryfall.io/${size}/${side}/${id[0]}/${id[1]}/${id}.jpg`;
 const SFY = 'https://api.scryfall.com/';
@@ -66,13 +66,11 @@ async function fetchCards(ids, step = () => {}) {
 let filling = false, kDataHint = 0;
 window.addEventListener('online', () => fillCards()); document.addEventListener('visibilitychange', () => { if (!document.hidden && kState === 'ok') fillCards(); });
 async function fillCards() { // fehlende Kartendaten im Hintergrund nachladen
-  if (filling || window.claude) return; const need = [...new Set([...K.items.map(i => i.sid), ...K.decks.flatMap(d => d.list.map(l => l.sid)), ...Object.values(K.want || {}).map(w => w.sid)])].filter(id => id && !C[id]); if (!need.length) return;
+  if (window.claude) return; loadPrices(); if (filling) return; const need = [...new Set([...K.items.map(i => i.sid), ...K.decks.flatMap(d => d.list.map(l => l.sid)), ...Object.values(K.want || {}).map(w => w.sid)])].filter(id => id && C[id]?.cm === undefined); if (!need.length) return;
   filling = { n: 0, of: need.length }; refresh();
   try { await fetchCards(need.map(id => ({ id })), n => { filling.n = n; refresh(); }); } catch { if (kDataHint++ < 1) toast('Einige Kartendaten fehlen noch. Sie laden von selbst nach.', 3500); }
   filling = false; if (K.decks.some(d => d.fresh)) K.decks.forEach(guessDeck); refresh();
 }
-const priceOf = i => { const c = C[i.sid]; return c ? (i.foil ? c.eurf || c.eur : c.eur || c.eurf) : 0; };
-const euro = x => x.toLocaleString('de', { style: 'currency', currency: 'EUR' });
 
 // ---- Import: ManaBox-CSV
 function csv(text) { // mit Anführungszeichen und Umbrüchen in Feldern, Trennzeichen , oder ;
@@ -93,8 +91,8 @@ function readManaBox(text) { // -> { items, decks: Namen } oder null
   const items = [], decks = new Set(); let bad = 0;
   for (const r of rows) {
     const g = k => (r[at[k]] || '').trim(), sid = g('scryfall id').toLowerCase(), q = Math.min(9999, parseInt(g('quantity')) || 0); if (!UUID.test(sid) || q < 1 || !g('name')) { bad++; continue; }
-    const deck = g('binder type') === 'deck' ? g('binder name') : ''; if (deck) decks.add(deck);
-    items.push({ id: uid(), sid, n: g('name'), set: g('set code').toLowerCase(), no: g('collector number'), q, foil: { foil: 'foil', etched: 'etched' }[g('foil')] || '', lang: g('language') || 'en', cond: LAGE[g('condition')] || 'NM', bin: deck ? '' : g('binder name'), at: Date.parse(g('added')) || Date.now(), in: {}, deck });
+    const buy = parseFloat(g('purchase price')), deck = g('binder type') === 'deck' ? g('binder name') : ''; if (deck) decks.add(deck);
+    items.push({ id: uid(), sid, n: g('name'), set: g('set code').toLowerCase(), no: g('collector number'), q, foil: { foil: 'foil', etched: 'etched' }[g('foil')] || '', lang: g('language') || 'en', cond: LAGE[g('condition')] || 'NM', bin: deck ? '' : g('binder name'), at: Date.parse(g('added')) || Date.now(), ...(buy > 0 && /^(EUR)?$/.test(g('purchase price currency')) && { buy }), in: {}, deck });
   }
   return items.length ? { items, decks: [...decks], bad } : null;
 }
@@ -120,7 +118,7 @@ function takeImport({ items, decks }, replace, pick = {}) {
     d.src = name; ids[name] = d.id; if (st === 'neu' || pick[name] || (replace && st !== 'app')) takeFile(d, items);
   }
   if (replace) K.items = [];
-  for (const { deck, ...i } of items) { i.in = deck ? { [ids[deck]]: i.q } : {}; const same = !replace && K.items.find(x => x.sid === i.sid && x.foil === i.foil && x.lang === i.lang && x.cond === i.cond && x.bin === i.bin); if (same) { same.q += i.q; for (const k in i.in) same.in[k] = (same.in[k] || 0) + i.in[k]; } else K.items.push(i); }
+  for (const { deck, ...i } of items) { i.in = deck ? { [ids[deck]]: i.q } : {}; const same = !replace && K.items.find(x => x.sid === i.sid && x.foil === i.foil && x.lang === i.lang && x.cond === i.cond && x.bin === i.bin); if (same) { mixBuy(same, i.q, i.buy); same.q += i.q; for (const k in i.in) same.in[k] = (same.in[k] || 0) + i.in[k]; } else K.items.push(i); }
   idx = null; syncAll(); saveK(); fillCards();
 }
 // n Exemplare einer Karte in ein Deck stecken bzw. herausnehmen. Liefert, wie viele es wurden.

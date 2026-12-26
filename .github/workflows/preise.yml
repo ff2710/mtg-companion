@@ -1,0 +1,31 @@
+# Holt einmal am Tag die Preise von Cardmarket und legt sie als preise.json in den Zweig "daten".
+# Der Zweig hat immer nur einen Commit, damit das Repository nicht wächst.
+name: Preise
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preise.yml', 'tools/preise.py']
+permissions:
+  contents: write
+concurrency: preise
+jobs:
+  preise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mkdir daten && python3 tools/preise.py daten/preise.json
+      - name: Veröffentlichen
+        working-directory: daten
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b daten
+          git add preise.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Preise $(date -u +%F)"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" daten

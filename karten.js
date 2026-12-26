@@ -33,8 +33,8 @@ const setIc = (s, r = '') => `<i class="ss ss-${esc(s)} r-${esc(r)}" aria-hidden
 const foilTx = f => f === 'foil' ? ' · Foil' : f === 'etched' ? ' · Etched' : '';
 function kolRow({ n, items, c, q, fr }) {
   const i = items[0], pr = Math.max(...items.map(priceOf)), more = new Set(items.map(x => x.sid)).size - 1;
-  if (KF.view === 'grid') return `<button class="tile kt" data-a="kcard" data-n="${esc(n)}" aria-label="${esc(n)}, ${q} vorhanden"><img src="${cardImg(i.sid)}" alt="" loading="lazy">${q > 1 ? `<span class="mk nr">${q}</span>` : ''}</button>`;
-  return `<button class="row kc" data-a="kcard" data-n="${esc(n)}">${thumb(i.sid)}<span class="t"><em>${esc(frontName(n))}</em><small>${fr < q ? `${fr ? fr + ' frei · ' : ''}in ${esc(homes(items))} · ` : ''}${setIc(i.set, c?.r)} ${esc(i.set.toUpperCase())} ${esc(i.no)}${foilTx(i.foil)}${more ? ` · +${more}` : ''}</small></span><span class="r">${KF.sort === 'price' ? `<span class="pr">${pr ? euro(pr) : '–'}</span>` : c ? mana(c.m) : ''}<b class="qty">${KF.st === 'free' ? fr : KF.st === 'deck' ? q - fr : q}</b></span></button>`;
+  if (KF.view === 'grid') return `<button class="tile kt" data-a="kcard" data-n="${esc(n)}" aria-label="${esc(n)}, ${q} vorhanden"><img src="${cardImg(i.sid)}" alt="" loading="lazy">${q > 1 ? `<span class="mk nr">${q}</span>` : ''}${KF.sort === 'price' && pr ? `<span class="mk eur">${euro(pr)}</span>` : ''}</button>`;
+  return `<button class="row kc" data-a="kcard" data-n="${esc(n)}">${thumb(i.sid)}<span class="t"><em>${esc(frontName(n))}</em><small>${fr < q ? `${fr ? fr + ' frei · ' : ''}in ${esc(homes(items))} · ` : ''}${setIc(i.set, c?.r)} ${esc(i.set.toUpperCase())} ${esc(i.no)}${foilTx(i.foil)}${more ? ` · +${more}` : ''}</small></span><span class="r"><span class="mp">${c ? mana(c.m) : ''}${pr ? `<span class="pr">${euro(pr)}</span>` : ''}</span><b class="qty">${KF.st === 'free' ? fr : KF.st === 'deck' ? q - fr : q}</b></span></button>`;
 }
 const chipsOf = () => [KF.col && ['col', CN[KF.col] === 'Grau' ? 'Farblos' : CN[KF.col]], KF.typ && ['typ', KTYPE.find(t => t[0] === KF.typ)?.[1]], KF.rar && ['rar', RAR.find(t => t[0] === KF.rar)?.[1]], KF.set && ['set', KF.set.toUpperCase()]].filter(Boolean);
 let kolNow = []; // aktuelles Ergebnis, zum Nachladen beim Scrollen
@@ -45,7 +45,7 @@ function kolBody() {
   return `${head}<div id="klist" class="${KF.view === 'grid' ? 'grid g3' : 'list'}">${kolNow.slice(0, lim).map(kolRow).join('')}</div>`;
 }
 V.kol = () => {
-  const n = sum(K.items, i => i.q), val = sum(K.items, i => i.q * priceOf(i)), decks = KF.seg === 'decks', f = chipsOf();
+  const n = sum(K.items, i => i.q), decks = KF.seg === 'decks', f = chipsOf();
   if (kState !== 'ok') return { title: 'Sammlung', html: kState === 'wait' ? '<p class="sub" role="status">Sammlung wird geladen …</p>' : empty('album', 'Sammlung nicht lesbar', 'Der Speicher antwortet gerade nicht. Deine Karten sind nicht gelöscht. Öffne die App noch einmal.', btn('Neu laden', 'reload', { art: 'sec' })) };
   const right = `<button data-a="scan" aria-label="Karten scannen">${ic('scan')}</button><button data-a="${decks ? 'dnew' : 'kadd'}" aria-label="${decks ? 'Neues Deck' : 'Karten hinzufügen'}">${ic('plus')}</button>`;
   const head = `${seg('kseg', KF.seg, [['cards', 'Karten'], ['decks', 'Decks'], ['buy', 'Kaufliste']], '', 'Bereich')}`;
@@ -53,7 +53,7 @@ V.kol = () => {
   if (decks) return { title: 'Sammlung', right, html: head + deckList() };
   if (!n) return { title: 'Sammlung', right, html: head + empty('album', 'Noch keine Karten', 'Hol deine Sammlung aus ManaBox oder scanne die ersten Karten.', `<label class="btn">ManaBox-Datei wählen<input type="file" data-csv accept=".csv,text/csv,text/plain" hidden></label>${btn('Karten scannen', 'scan', { art: 'sec' })}`) };
   const load = filling ? `<div class="notice" role="status"><span><b>Kartendaten laden</b>${filling.n} von ${filling.of}${bar(filling.n / filling.of * 100)}</span></div>` : '';
-  return { title: 'Sammlung', right, html: `<p class="sub">${n.toLocaleString('de')} ${n === 1 ? 'Karte' : 'Karten'} · ${byName().size.toLocaleString('de')} verschiedene${val >= 1 ? ' · ≈ ' + Math.round(val).toLocaleString('de') + ' €' : ''}</p>${head}
+  return { title: 'Sammlung', right, html: `${head}${worthHead()}
   <div class="findrow">${searchField('kq', 'kq', KF.q, 'Name, Typ oder Text')}<button class="fbtn${f.length ? ' on' : ''}" data-a="kfilter" aria-label="Filter und Sortierung${f.length ? `, ${f.length} aktiv` : ''}">${ic('filter')}${f.length ? `<b>${f.length}</b>` : ''}</button></div>
   <div class="chips st3">${[['', 'Alle', n], ['free', 'Frei', sum(K.items, free)], ['deck', 'In Decks', sum(K.items, used)]].map(([k, l, q]) => `<button class="chip ${KF.st === k ? 'on' : ''}" aria-pressed="${KF.st === k}" data-a="kst" data-k="${k}">${l}<small>${q.toLocaleString('de')}</small></button>`).join('')}</div>
   ${f.length ? `<div class="chips act">${f.map(([k, l]) => `<button class="chip on" data-a="kunset" data-k="${k}" aria-label="Filter ${esc(l)} entfernen">${esc(l)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}${load}<div id="kbody">${kolBody()}</div>` };
@@ -91,15 +91,15 @@ function where(n) { // „4 vorhanden · 2 in Elfen · 2 frei“
 A.kcard = d => go('kcard', { n: d.n, sid: d.id });
 V.kcard = ({ n, sid }) => {
   const its = itemsOf(n), c = C[sid] || C[its[0]?.sid] || N[n], id = sid || its[0]?.sid || c?.id; if (!id) return { title: frontName(n), html: empty('album', 'Karte nicht geladen', 'Prüfe die Verbindung und versuche es noch einmal.') };
-  const decks = K.decks.filter(d => d.list.some(x => x.n === n)), p = c && (c.eur || c.eurf);
+  const decks = K.decks.filter(d => d.list.some(x => x.n === n));
   const face_ = top_().back && c?.two ? 'back' : 'front';
   return { title: frontName(n), late: 380, html: `<div class="kimg">${cardPic(id, n, face_)}${c?.two ? `<button class="flip" data-a="kflip" aria-label="Karte umdrehen">${ic('again')}</button>` : ''}</div>
   <h2 class="kname">${esc(frontName(n))}</h2><p class="sub mid">${where(n)}</p>
   ${btns(btn('Einem Deck zuordnen', 'kassign', { d: { n } }))}
-  ${its.length ? gh('Exemplare') + list(its.map(i => row({ a: 'kedit', d: { id: i.id }, text: `${setIc(i.set, C[i.sid]?.r)} ${esc(C[i.sid]?.sn || i.set.toUpperCase())}`, sub: [`Nr. ${esc(i.no)}`, i.foil ? foilTx(i.foil).slice(3) : '', esc(i.lang.toUpperCase()), i.cond, i.bin && esc(i.bin)].filter(Boolean).join(' · '), end: `×${i.q}`, nav: 1 })), row({ a: 'kmore', d: { n }, icon: 'plus', text: 'Exemplar hinzufügen' })) : btns(btn('Zur Sammlung hinzufügen', 'kmore', { d: { n }, art: 'sec', icon: 'plus' }))}
+  ${its.length ? gh('Exemplare') + list(its.map(i => row({ a: 'kedit', d: { id: i.id }, text: `${setIc(i.set, C[i.sid]?.r)} ${esc(C[i.sid]?.sn || i.set.toUpperCase())}`, sub: [`Nr. ${esc(i.no)}`, i.foil ? foilTx(i.foil).slice(3) : '', esc(i.lang.toUpperCase()), i.cond, i.bin && esc(i.bin)].filter(Boolean).join(' · '), end: `<span class="vv"><b>×${i.q}</b>${priceOf(i) ? `<span class="gain">${euro(priceOf(i) * i.q)}</span>` : ''}</span>`, nav: 1 })), row({ a: 'kmore', d: { n }, icon: 'plus', text: 'Exemplar hinzufügen' })) : btns(btn('Zur Sammlung hinzufügen', 'kmore', { d: { n }, art: 'sec', icon: 'plus' }))}
   ${list(`<div class="row"><span class="t">Auf der Kaufliste<small>Zusätzlich zu dem, was Decks brauchen</small></span>${stepper(wants()[n]?.q || 0, 'bwant', { n, id })}</div>`)}
   ${decks.length ? gh('In Decks') + list(decks.map(d => row({ a: 'dopenk', d: { id: d.id }, text: esc(d.name), sub: d.built ? `${inDeckQ(n, d.id)} von ${sum(d.list.filter(x => x.n === n), x => x.q)} im Deck` : 'Geplant', nav: 1 }))) : ''}
-  ${c ? gh('Karte') + list(`<div class="row"><span class="t">Typ</span><span class="r wrap">${esc(c.t)}</span></div>`, c.m && `<div class="row"><span class="t">Manakosten</span>${mana(c.m)}</div>`, p && `<div class="row"><span class="t">Preis<small>Cardmarket über Scryfall, Stand ${new Date(c.at).toLocaleDateString('de')}</small></span><span class="r">${euro(p)}</span></div>`, `<a class="row" target="_blank" rel="noopener" href="https://scryfall.com/card/${esc(c.s)}/${encodeURIComponent(c.no)}"><span class="t">Auf Scryfall ansehen</span>${chev}</a>`) + (c.o ? `<p class="gf oracle">${rules(c.o)}</p>` : '') : ''}` };
+  ${c ? priceBox(c) + gh('Karte') + list(`<div class="row"><span class="t">Typ</span><span class="r wrap">${esc(c.t)}</span></div>`, c.m && `<div class="row"><span class="t">Manakosten</span>${mana(c.m)}</div>`, `<a class="row" target="_blank" rel="noopener" href="https://scryfall.com/card/${esc(c.s)}/${encodeURIComponent(c.no)}"><span class="t">Auf Scryfall ansehen</span>${chev}</a>`) + (c.o ? `<p class="gf oracle">${rules(c.o)}</p>` : '') : ''}` };
 };
 A.kflip = () => { top_().back = !top_().back; refresh(); };
 // Kartenbild mit Name als Platzhalter, solange es lädt oder kein Netz da ist
@@ -116,7 +116,9 @@ A.kedit = ({ id }) => {
       `<div class="segrow">${seg('kprop', i.foil, [['', 'Normal'], ['foil', 'Foil'], ['etched', 'Etched']], `data-id="${id}" data-f="foil"`, 'Ausführung')}</div>`,
       segrow('Zustand', seg('kprop', i.cond, ['M', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'].map(x => [x, x]), `data-id="${id}" data-f="cond"`, 'Zustand')),
       segrow('Sprache', seg('kprop', i.lang, L_.map(x => [x, x.toUpperCase()]), `data-id="${id}" data-f="lang"`, 'Sprache')),
-      `<label class="row"><span class="t">Ordner</span><input type="text" class="rt" id="kbin" data-i="kbin" data-id="${id}" value="${esc(i.bin)}" placeholder="z. B. Tauschordner" maxlength="40"></label>`)}
+      `<label class="row"><span class="t">Ordner</span><input type="text" class="rt" id="kbin" data-i="kbin" data-id="${id}" value="${esc(i.bin)}" placeholder="z. B. Tauschordner" maxlength="40"></label>`,
+      `<label class="row"><span class="t">Kaufpreis<small>Je Karte in Euro</small></span><input type="text" inputmode="decimal" class="rt" id="kbuy" data-i="kbuy" data-id="${id}" value="${i.buy ? i.buy.toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) : ''}" placeholder="unbekannt" maxlength="9"></label>`,
+      priceOf(i) && `<div class="row"><span class="t">Wert</span><span class="r"><span class="vv"><b>${euro(priceOf(i) * i.q)}</b>${gainTx(val(x => x.q, [i]))}</span></span></div>`)}
     ${btns(btn('Exemplar entfernen', 'kdel', { d: { id }, art: 'danger', icon: 'trash' }))}`;
   });
 };
@@ -125,18 +127,19 @@ const editItem = (id, f) => { const i = K.items.find(x => x.id === id); if (i) {
 A.kq_ = d => editItem(d.id, i => { i.q = Math.max(1, used(i), i.q + +d.d); });
 A.kprop = d => editItem(d.id, i => { i[d.f] = d.k; });
 I.kbin = (v, d) => { const i = K.items.find(x => x.id === d.id); if (i) { i.bin = v; saveK(); } };
+I.kbuy = (v, d) => { const i = K.items.find(x => x.id === d.id), n = parseFloat(v.replace(',', '.')); if (i) { if (n > 0) i.buy = n; else delete i.buy; saveK(); } };
 A.kdel = ({ id }) => { const i = K.items.find(x => x.id === id), u = used(i); ask('Exemplar entfernen?', `${i.q}× ${frontName(i.n)} ${u ? `wird gelöscht und fehlt dann in ${u === 1 ? 'einem Deck' : 'Decks'}.` : 'wird aus der Sammlung gelöscht.'}`, 'Entfernen', () => { K.items = K.items.filter(x => x.id !== id); saveK(); refresh(); }); };
 function addItem(sid, q = 1, o = {}) { // gleiche Ausgabe im gleichen Zustand zusammenlegen
-  const c = C[sid]; if (!c) return null; const n = { foil: '', lang: 'en', cond: 'NM', bin: '', ...o };
+  const c = C[sid]; if (!c) return null; const { buy = eurOf(c, o.foil), ...p } = o, n = { foil: '', lang: 'en', cond: 'NM', bin: '', ...p };
   const same = K.items.find(i => i.sid === sid && ['foil', 'lang', 'cond', 'bin'].every(k => i[k] === n[k]));
-  if (same) { same.q += q; same.at = Date.now(); saveK(); return same; }
-  const i = { id: uid(), sid, n: c.n, set: c.s, no: c.no, q, at: Date.now(), in: {}, ...n }; K.items.push(i); saveK(); saveC(); return i;
+  if (same) { mixBuy(same, q, buy); same.q += q; same.at = Date.now(); saveK(); return same; }
+  const i = { id: uid(), sid, n: c.n, set: c.s, no: c.no, q, at: Date.now(), ...(buy && { buy }), in: {}, ...n }; K.items.push(i); saveK(); saveC(); return i;
 }
 // Ausgabe wählen: Liste aller Drucke. done(sid) läuft nach der Wahl
 let printPick = null;
 function choosePrint(n, done, sub) {
   let ids = null, err = ''; printPick = done;
-  sheet('Welche Ausgabe?', () => ids ? list(ids.map(id => { const c = C[id]; return `<button class="row kc" data-a="kprint" data-id="${id}">${thumb(id)}<span class="t"><em>${esc(c.sn)}</em><small>${setIc(c.s, c.r)} ${esc(c.s.toUpperCase())} ${esc(c.no)}</small></span><span class="r">${c.eur || c.eurf ? euro(c.eur || c.eurf) : ''}</span></button>`; })) : err ? empty('search', 'Gerade nicht erreichbar', err) : '<p class="sub mid" role="status">Ausgaben werden geladen …</p>', { cancel: true, sub });
+  sheet('Welche Ausgabe?', () => ids ? list(ids.map(id => { const c = C[id]; return `<button class="row kc" data-a="kprint" data-id="${id}">${thumb(id)}<span class="t"><em>${esc(c.sn)}</em><small>${setIc(c.s, c.r)} ${esc(c.s.toUpperCase())} ${esc(c.no)}</small></span><span class="r">${eurOf(c) ? euro(eurOf(c)) : ''}</span></button>`; })) : err ? empty('search', 'Gerade nicht erreichbar', err) : '<p class="sub mid" role="status">Ausgaben werden geladen …</p>', { cancel: true, sub });
   printsOf(n).then(l => { ids = l; }, () => { err = 'Prüfe die Verbindung und versuche es gleich noch einmal.'; }).then(() => { if (sheetOpen() && printPick === done) drawSheet(); });
 }
 A.kprint = d => { const f = printPick; closeSheet(); f(d.id); };
@@ -164,7 +167,7 @@ let undoK = null; // Stand vor dem letzten Import, einen Tag lang
 A.kimport = () => { undoK = JSON.stringify(K); dbSet('undo', { at: Date.now(), k: undoK }); navigator.storage?.persist?.(); takeImport(imp, imp.mode === 'new', imp.pick); const n = sum(imp.items, i => i.q); imp = null; KF.seg = 'cards'; closeSheet(); kolTop(); refresh(); toast(`${n} Karten übernommen`); };
 A.kundo = () => ask('Import zurücknehmen?', 'Sammlung und Decks sind danach wieder wie vor dem Import. Was du seitdem geändert hast, geht verloren.', 'Zurücknehmen', () => { closeSheet(); K = JSON.parse(undoK); undoK = null; dbSet('undo', null); saveK(); refresh(); });
 A.kexport = async () => {
-  closeSheet(); const q = x => /[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x, cond = Object.fromEntries(Object.entries(LAGE).map(([a, b]) => [b, a])), out = [['Binder Name', 'Binder Type', 'Name', 'Set code', 'Set name', 'Collector number', 'Foil', 'Rarity', 'Quantity', 'Scryfall ID', 'Condition', 'Language', 'Added']];
-  for (const i of K.items) { const c = C[i.sid], put = (name, type, n) => n > 0 && out.push([name, type, i.n, i.set.toUpperCase(), c?.sn || '', i.no, i.foil || 'normal', c?.r || '', n, i.sid, cond[i.cond] || 'near_mint', i.lang, new Date(i.at).toISOString()]); for (const d in i.in) put(deckById(d)?.name || 'Deck', 'deck', i.in[d]); put(i.bin || 'Sammlung', 'binder', free(i)); }
+  closeSheet(); const q = x => /[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x, cond = Object.fromEntries(Object.entries(LAGE).map(([a, b]) => [b, a])), out = [['Binder Name', 'Binder Type', 'Name', 'Set code', 'Set name', 'Collector number', 'Foil', 'Rarity', 'Quantity', 'Scryfall ID', 'Condition', 'Language', 'Purchase price', 'Purchase price currency', 'Added']];
+  for (const i of K.items) { const c = C[i.sid], put = (name, type, n) => n > 0 && out.push([name, type, i.n, i.set.toUpperCase(), c?.sn || '', i.no, i.foil || 'normal', c?.r || '', n, i.sid, cond[i.cond] || 'near_mint', i.lang, i.buy ? i.buy.toFixed(2) : '', i.buy ? 'EUR' : '', new Date(i.at).toISOString()]); for (const d in i.in) put(deckById(d)?.name || 'Deck', 'deck', i.in[d]); put(i.bin || 'Sammlung', 'binder', free(i)); }
   await shareFile(new File([out.map(r => r.map(q).join(',')).join('\n')], 'MTG-Sammlung.csv', { type: 'text/csv' }));
 };
