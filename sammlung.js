@@ -63,10 +63,26 @@ async function fetchCards(ids, step = () => {}) {
   if (ids.length) await saveC();
   return miss;
 }
+// ---- Game Changers: offizielle Commander-Liste von Wizards, über Scryfall. Sie ändert sich mehrmals im Jahr, deshalb
+// eine eigene Liste, die wöchentlich neu geholt wird. Bis sie da ist, gilt das Kennzeichen in den Kartendaten (gc).
+let GC = null, gcBusy = false; // { at, n: Set mit Kartennamen }
+const isGC = n => GC ? GC.n.has(n) : !!N[n]?.gc;
+async function loadGC() {
+  if (gcBusy || kState !== 'ok' || !(K.items.length || K.decks.length)) return; gcBusy = true;
+  try {
+    if (!GC) { const s = await dbGet('gc'); if (s?.n?.length) { GC = { at: s.at, n: new Set(s.n) }; refresh(); } }
+    if (!GC || Date.now() - GC.at > 7 * 864e5) {
+      const n = []; let u = 'cards/search?unique=cards&q=' + encodeURIComponent('is:gamechanger');
+      while (u) { const r = await sf(u); if (!r.ok) throw 0; const j = await r.json(); n.push(...j.data.map(c => c.name)); u = j.has_more ? j.next_page : ''; }
+      if (n.length) { GC = { at: Date.now(), n: new Set(n) }; refresh(); await dbSet('gc', { at: GC.at, n }); }
+    }
+  } catch { } // ohne Netz bleibt der letzte Stand
+  gcBusy = false;
+}
 let filling = false, kDataHint = 0;
 window.addEventListener('online', () => fillCards()); document.addEventListener('visibilitychange', () => { if (!document.hidden && kState === 'ok') fillCards(); });
 async function fillCards() { // fehlende Kartendaten im Hintergrund nachladen
-  if (window.claude) return; loadPrices(); if (filling) return; const need = [...new Set([...K.items.map(i => i.sid), ...K.decks.flatMap(d => d.list.map(l => l.sid)), ...Object.values(K.want || {}).map(w => w.sid)])].filter(id => id && C[id]?.cm === undefined); if (!need.length) return;
+  if (window.claude) return; loadPrices(); loadGC(); if (filling) return; const need = [...new Set([...K.items.map(i => i.sid), ...K.decks.flatMap(d => d.list.map(l => l.sid)), ...Object.values(K.want || {}).map(w => w.sid)])].filter(id => id && C[id]?.cm === undefined); if (!need.length) return;
   filling = { n: 0, of: need.length }; refresh();
   try { await fetchCards(need.map(id => ({ id })), n => { filling.n = n; refresh(); }); } catch { if (kDataHint++ < 1) toast('Einige Kartendaten fehlen noch. Sie laden von selbst nach.', 3500); }
   filling = false; if (K.decks.some(d => d.fresh)) K.decks.forEach(guessDeck); refresh();

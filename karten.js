@@ -88,13 +88,18 @@ function where(n) { // „4 vorhanden · 2 in Elfen · 2 frei“
   const d = K.decks.map(x => [x, inDeckQ(n, x.id)]).filter(x => x[1]), f = freeQ(n);
   return [`${q} vorhanden`, ...d.map(([x, k]) => `${k} in ${esc(x.name)}`), f && d.length ? `${f} frei` : ''].filter(Boolean).join(' · ');
 }
+// Game Changer: in Commander-Decks am Namen und auf dem Bild, auf der Kartenseite immer. In der Sammlungsliste bewusst nicht
+const gcIc = s => ic('gc', s).replace('aria-hidden="true"', 'role="img" aria-label="Game Changer"');
+const nameIn = (d, n) => d?.fmt === 'commander' && isGC(n) ? `<em class="g"><span>${esc(frontName(n))}</span>${gcIc(16)}</em>` : `<em>${esc(frontName(n))}</em>`;
+const gcMark = (d, n) => d?.fmt === 'commander' && isGC(n) ? `<span class="mk gcm">${ic('gc', 16)}</span>` : '';
+const gcPill = n => isGC(n) ? `<p class="gcp"><span>${ic('gc', 16)}Game Changer</span></p>` : '';
 A.kcard = d => go('kcard', { n: d.n, sid: d.id });
 V.kcard = ({ n, sid }) => {
   const its = itemsOf(n), c = C[sid] || C[its[0]?.sid] || N[n], id = sid || its[0]?.sid || c?.id; if (!id) return { title: frontName(n), html: empty('album', 'Karte nicht geladen', 'Prüfe die Verbindung und versuche es noch einmal.') };
   const decks = K.decks.filter(d => d.list.some(x => x.n === n));
   const face_ = top_().back && c?.two ? 'back' : 'front';
   return { title: frontName(n), late: 380, html: `<div class="kimg">${cardPic(id, n, face_)}${c?.two ? `<button class="flip" data-a="kflip" aria-label="Karte umdrehen">${ic('again')}</button>` : ''}</div>
-  <h2 class="kname">${esc(frontName(n))}</h2><p class="sub mid">${where(n)}</p>
+  <h2 class="kname">${esc(frontName(n))}</h2>${gcPill(n)}<p class="sub mid">${where(n)}</p>
   ${btns(btn('Einem Deck zuordnen', 'kassign', { d: { n } }))}
   ${its.length ? gh('Exemplare') + list(its.map(i => row({ a: 'kedit', d: { id: i.id }, text: `${setIc(i.set, C[i.sid]?.r)} ${esc(C[i.sid]?.sn || i.set.toUpperCase())}`, sub: [`Nr. ${esc(i.no)}`, i.foil ? foilTx(i.foil).slice(3) : '', esc(i.lang.toUpperCase()), i.cond, i.bin && esc(i.bin)].filter(Boolean).join(' · '), end: `<span class="vv"><b>×${i.q}</b>${priceOf(i) ? `<span class="gain">${euro(priceOf(i) * i.q)}</span>` : ''}</span>`, nav: 1 })), row({ a: 'kmore', d: { n }, icon: 'plus', text: 'Exemplar hinzufügen' })) : btns(btn('Zur Sammlung hinzufügen', 'kmore', { d: { n }, art: 'sec', icon: 'plus' }))}
   ${list(`<div class="row"><span class="t">Auf der Kaufliste<small>Zusätzlich zu dem, was Decks brauchen</small></span>${stepper(wants()[n]?.q || 0, 'bwant', { n, id })}</div>`)}

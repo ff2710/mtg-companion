@@ -46,6 +46,7 @@ const I_ = {
   text: '<rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
   help: '<circle cx="12" cy="12" r="8"/><path d="M9.8 9.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M12 16h.01"/>',
   pen: '<path d="M5 19l.8-3.7L15.5 5.6a1.8 1.8 0 0 1 2.6 0l.3.3a1.8 1.8 0 0 1 0 2.6L8.7 18.2z"/>',
+  gc: '<path class="ln" stroke-width="2.3" d="M20 18A10 10 0 1 1 18 4"/><path d="M21.3 1.8 22.6 8 16.7 5.3z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="5.8" fill="currentColor" stroke="none"/>', // Game Changer: Punkt im offenen Kreis
   star: '<path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="currentColor"/>'
 };
 const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${s ? ` style="width:${s}px;height:${s}px"` : ''}>${I_[n]}</svg>`;

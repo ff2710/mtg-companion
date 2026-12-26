@@ -91,6 +91,6 @@ function deckStrip(d) {
   return `<button class="dstrip" data-a="dstat" data-id="${d.id}" aria-label="Zahlen zum Deck: ${w ? euro(w) + ', ' : ''}${n.map(x => `${x[2]} ${x[1]}`).join(', ')}"><b>${w ? euro0(w) : '–'}</b><span class="tc">${n.map(([k, , q]) => `<span><i class="ms ms-${TYIC[k]}"></i>${q}</span>`).join('')}</span>${chev}</button>`;
 }
 function bracket(d) { // Untergrenze nach der offiziellen Liste der Game Changers, Combos erkennt die App nicht
-  const l = d.list.filter(x => (x.b === 'main' || x.b === 'cmd') && lineCard(x)?.gc), n = sum(l, x => x.q);
+  const l = d.list.filter(x => (x.b === 'main' || x.b === 'cmd') && isGC(x.n)), n = sum(l, x => x.q);
   return `<div class="row"><span class="t">Bracket<small>${n ? `${n} Game Changer: ${esc(l.map(x => frontName(x.n)).join(', '))}` : 'Keine Game Changer'}. Combos schätzt du selbst ein</small></span><span class="r">${n > 3 ? '4 oder 5' : n ? 'ab 3' : 'ab 1'}</span></div>`;
 }
