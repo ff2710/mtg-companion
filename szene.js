@@ -24,9 +24,3 @@ function scene(c) {
   SC[c] = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="${S[0]}"/><stop offset=".42" stop-color="${S[1]}"/><stop offset=".72" stop-color="${S[2]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/>${b}</svg>`;
   return scene(c);
 }
-// Bergkulisse des Startbildschirms
-let HERO = '';
-function hero_() {
-  const P = (d, f) => `<path d="${d}" fill="${f}"/>`;
-  return HERO ||= `<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${P(ridge(104, 60, 90, .56, 180).d, '#2a2140')}${P(ridge(111, 92, 60, .55, 180).d, '#1f1930')}${P(ridge(118, 124, 34, .5, 180).d, '#0f0d13')}</svg>`;
-}

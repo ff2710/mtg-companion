@@ -23,22 +23,35 @@ const pct = (w, g) => g ? Math.round(w / g * 100) : 0;
 const emb = n => { const c = prof(n)?.col || 'K'; return `<span class="pip big ${c}">${gl(c)}</span>`; };
 V.stat = () => {
   const s = stats(), rec = logs('gm').sort((a, b) => b.at - a.at).slice(0, 15);
-  if (!s.length) return { title: 'Statistik', html: `<div class="empty">${ic('chart', 64)}<b style="padding-top:10px">Noch keine Partien</b>Hier zählen Spiele und Turniere aus Jumpstart, sobald die Spieler eigene Namen haben.</div>` };
-  return { title: 'Statistik', html: `<div class="list">${s.map((p, i) => `<button class="row rank" data-a="player" data-n="${esc(p.n)}"><b class="pos">${i + 1}</b>${emb(p.n)}<span class="t"><em>${esc(p.n)}</em><small>${p.w} von ${p.g} Spielen gewonnen${p.cup ? ` · ${p.cup} ${p.cup === 1 ? 'Turniersieg' : 'Turniersiege'}` : ''}</small><span class="bar"><i style="width:${pct(p.w, p.g)}%"></i></span></span><b class="pc">${pct(p.w, p.g)} %</b></button>`).join('')}</div>
-  <div class="gh">Letzte Partien</div><div class="list">${rec.map(e => { const mx = Math.max(...e.s); return `<button class="row" data-a="linfo" data-id="${esc(e.id)}"><span class="t">${e.ns.map((n, i) => e.s[i] === mx && !e.dr ? `<b>${esc(n)}</b>` : esc(n)).join(' – ')}<small>${e.k === 'm' ? 'Turnier' : 'Einzelspiel'} · ${new Date(e.at).toLocaleDateString('de')}</small></span><span class="r">${e.ns.length === 2 && !e.dr ? e.s.join(' : ') : e.dr ? 'Unentschieden' : ''}${chev}</span></button>`; }).join('')}</div>` };
+  if (!s.length) return { title: 'Statistik', html: empty('chart', 'Noch keine Partien', 'Hier zählen Spiele und Turniere aus Jumpstart, sobald die Spieler eigene Namen haben.', btn('Draft starten', 'sec', { d: { k: 'draft' }, art: 'sec' })) };
+  const rank = (p, i) => `<button class="row" data-a="player" data-n="${esc(p.n)}"><b class="pos">${i + 1}</b>${emb(p.n)}<span class="t"><em>${esc(p.n)}</em><small>${p.w} von ${p.g} gewonnen${p.cup ? ` · ${p.cup} ${p.cup === 1 ? 'Turniersieg' : 'Turniersiege'}` : ''}</small>${bar(pct(p.w, p.g))}</span><b class="pc">${pct(p.w, p.g)} %</b></button>`;
+  const game = e => {
+    const mx = Math.max(...e.s);
+    return row({ a: 'linfo', d: { id: e.id }, text: e.ns.map((n, i) => e.s[i] === mx && !e.dr ? `<b>${esc(n)}</b>` : esc(n)).join(' – '), sub: `${e.k === 'm' ? 'Turnier' : 'Einzelspiel'} · ${new Date(e.at).toLocaleDateString('de')}`, end: e.dr ? 'Unentschieden' : e.ns.length === 2 ? e.s.join(' : ') : '', nav: 1 });
+  };
+  return { title: 'Statistik', html: list(s.map(rank)) + (rec.length ? gh('Letzte Partien') + list(rec.map(game)) : '') };
 };
 A.player = d => go('player', { n: d.n });
 V.player = ({ n }) => {
-  const p = stats().find(x => key(x.n) === key(n)); if (!p) return { title: n, html: '<div class="empty">Keine Partien.</div>' };
+  const p = stats().find(x => key(x.n) === key(n)); if (!p) return { title: n, html: empty('chart', 'Keine Partien', 'Für diesen Namen ist nichts mehr eingetragen.') };
   let k = 0; const f = [...p.form].reverse(); while (f[k] && f[k] === f[0]) k++;
   const th = [...p.th.values()].sort((a, b) => b.g - a.g || b.w - a.w), best = th.filter(t => t.g >= 2).sort((a, b) => b.w / b.g - a.w / a.g || b.g - a.g)[0], c = prof(p.n)?.col || 'K';
-  return { title: p.n, html: `<div class="banner">${scene(c)}<div>${emb(p.n)}<h2>${esc(p.n)}</h2></div></div>
-  <div class="kpi"><div><b>${pct(p.w, p.g)} %</b>Siegquote</div><div><b>${p.w}</b>${p.w === 1 ? 'Sieg' : 'Siege'}</div><div><b>${p.g}</b>${p.g === 1 ? 'Spiel' : 'Spiele'}</div><div><b>${p.cup}</b>Turniersiege</div></div>
-  <div class="gh">Form</div><div class="form">${p.form.slice(-10).map(x => `<i class="${x}">${x}</i>`).join('')}<span>${k > 1 && f[0] !== 'U' ? `${k} ${f[0] === 'S' ? 'Siege' : 'Niederlagen'} in Folge` : ''}</span></div>
-  ${p.vs.size ? `<div class="gh">Gegen</div><div class="list">${[...p.vs.values()].sort((a, b) => b.w + b.l - a.w - a.l).map(v => `<button class="row" data-a="player" data-n="${esc(v.n)}">${emb(v.n)}<span class="t">${esc(v.n)}<span class="bar"><i style="width:${pct(v.w, v.w + v.l)}%"></i></span></span><b>${v.w} : ${v.l}</b></button>`).join('')}</div>` : ''}
-  ${th.length ? `<div class="gh">Meistgespielte Packs</div><div class="grid g3">${th.slice(0, 6).map(t => `<div>${tile(P[t.id], 'pack')}<p class="gf" style="padding:6px 0 0;text-align:center">${t.w} von ${t.g} gewonnen</p></div>`).join('')}</div>${best ? `<p class="gf">Beste Quote: ${esc(P[best.id].theme)} mit ${pct(best.w, best.g)} %</p>` : ''}<div class="gh">Farben</div><div class="list">${[...'WUBRG'].filter(x => p.col[x]).map(x => `<div class="row"><span class="pip ${x}">${ms(x.toLowerCase())}</span><span class="t">${COL[x]}<span class="bar"><i style="width:${pct(p.col[x].w, p.col[x].g)}%"></i></span></span><span class="r">${p.col[x].w} von ${p.col[x].g}</span></div>`).join('')}</div>` : ''}
+  const kpi = (v, l) => `<div><b>${v}</b>${l}</div>`;
+  const foes = [...p.vs.values()].sort((a, b) => b.w + b.l - a.w - a.l).map(v => `<button class="row" data-a="player" data-n="${esc(v.n)}">${emb(v.n)}<span class="t">${esc(v.n)}${bar(pct(v.w, v.w + v.l))}</span><b>${v.w} : ${v.l}</b></button>`);
+  const cols = [...'WUBRG'].filter(x => p.col[x]).map(x => `<div class="row"><span class="pip ${x}">${gl(x)}</span><span class="t">${COL[x]}${bar(pct(p.col[x].w, p.col[x].g))}</span><span class="r">${p.col[x].w} von ${p.col[x].g}</span></div>`);
+  return { title: p.n, late: 150, html: `<div class="banner ${c}">${scene(c)}<div class="who">${emb(p.n)}<b>${esc(p.n)}</b></div></div>
+  <div class="kpi">${kpi(pct(p.w, p.g) + ' %', 'Siegquote')}${kpi(p.w, p.w === 1 ? 'Sieg' : 'Siege')}${kpi(p.g, p.g === 1 ? 'Spiel' : 'Spiele')}${kpi(p.cup, p.cup === 1 ? 'Turniersieg' : 'Turniersiege')}</div>
+  ${gh('Form', k > 1 && f[0] !== 'U' ? `${k} ${f[0] === 'S' ? 'Siege' : 'Niederlagen'} in Folge` : '', 1)}<div class="form">${p.form.slice(-10).map(x => `<i class="${x}" role="img" aria-label="${{ S: 'Sieg', N: 'Niederlage', U: 'Unentschieden' }[x]}">${x}</i>`).join('')}</div>
+  ${foes.length ? gh('Gegen') + list(foes) : ''}
+  ${th.length ? `${gh('Meistgespielte Packs', '', 1)}<div class="grid g3">${th.slice(0, 6).map(t => tile(P[t.id], 'pack', '', { sub: `${t.w} von ${t.g} gewonnen` })).join('')}</div>${best ? `<p class="gf">Beste Quote: ${esc(P[best.id].theme)} mit ${pct(best.w, best.g)} %</p>` : ''}${gh('Farben')}${list(cols)}` : ''}
   ${p.tn ? `<p class="gf">Zugdauer im Schnitt: ${mmss(p.ms / p.tn * 1000)} Minuten</p>` : ''}` };
 };
-A.linfo = ({ id }) => { const e = S.stat.log.find(x => x.id === id), t = e.k === 'm' && S.play.tours.find(t => id.startsWith('m' + t.id + '.')), mx = Math.max(...e.s); sheet(e.k === 'm' ? 'Turnierpartie' : 'Einzelspiel', () => `<p class="sub" style="margin:0;text-align:center">${new Date(e.at).toLocaleDateString('de', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p><div class="list">${e.ns.map((n, i) => `<div class="row">${emb(n)}<span class="t">${esc(n)}${e.pk?.[i]?.length ? `<small>${esc(deckName(e.pk[i]))}</small>` : ''}</span><span class="r">${e.dr ? 'Unentschieden' : e.ns.length === 2 ? e.s[i] : e.s[i] === mx ? 'Sieg' : ''}</span></div>`).join('')}</div>${t ? `<div class="btns"><button class="btn sec" data-a="ltour" data-id="${t.id}">Zum Turnier</button></div>` : e.k === 'g' ? `<div class="btns"><button class="btn sec danger" data-a="ldel" data-id="${esc(id)}">Partie löschen</button></div>` : ''}`); };
+A.linfo = ({ id }) => {
+  const e = S.stat.log.find(x => x.id === id), t = e.k === 'm' && S.play.tours.find(t => id.startsWith('m' + t.id + '.')), mx = Math.max(...e.s);
+  const res = i => e.dr ? 'Unentschieden' : e.ns.length === 2 ? e.s[i] : e.s[i] === mx ? 'Sieg' : '';
+  sheet(e.k === 'm' ? 'Turnierpartie' : 'Einzelspiel', () => `<p class="sub mid">${new Date(e.at).toLocaleDateString('de', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+  ${list(e.ns.map((n, i) => `<div class="row">${emb(n)}<span class="t">${esc(n)}${e.pk?.[i]?.length ? `<small>${esc(deckName(e.pk[i]))}</small>` : ''}</span><span class="r">${res(i)}</span></div>`))}
+  ${t ? btns(btn('Zum Turnier', 'ltour', { d: { id: t.id }, art: 'sec' })) : e.k === 'g' ? btns(btn('Partie löschen', 'ldel', { d: { id }, art: 'danger', icon: 'trash' })) : ''}`);
+};
 A.ltour = ({ id }) => toTab('tour', [{ v: 'tour' }, { v: 'tournament', id }]);
 A.ldel = ({ id }) => ask('Partie löschen?', 'Sie zählt dann nicht mehr in der Statistik.', 'Löschen', () => { dropLog(id); refresh(); });

@@ -12,20 +12,29 @@ const winner = m => m.bye ? m.a : m.f && m.s[0] !== m.s[1] ? (m.s[0] > m.s[1] ? 
 
 V.tour = () => {
   const l = S.play.tours;
-  return { title: 'Turnier', html: `${l.length ? `<div class="list">${l.map(t => { const w = champion(t), f = t.rounds.flat().filter(m => m.f && !m.bye).length; return `<button class="row" data-a="topen" data-id="${t.id}">${pair(w !== null ? decksOf(t, t.rounds.length - 1)[w] : [])}<span class="t">${t.pl.map(p => esc(p.name)).join(', ')}<small>${FN[t.format]} · ${new Date(t.at).toLocaleDateString('de')} · ${w !== null ? 'Sieg: ' + esc(t.pl[w].name) : f + (f === 1 ? ' Begegnung' : ' Begegnungen') + ' gespielt'}</small></span>${chev}</button>`; }).join('')}</div>` : `<div class="empty">${ic('cup', 64)}<b style="padding-top:10px">Noch kein Turnier</b>Zu zweit als Duell oder mit bis zu acht Spielern.</div>`}
-  <div class="btns"><button class="btn" data-a="tnew">Neues Turnier</button></div>` };
+  const line = t => {
+    const w = champion(t), f = t.rounds.flat().filter(m => m.f && !m.bye).length;
+    return `<button class="row" data-a="topen" data-id="${t.id}">${pair(w !== null ? decksOf(t, t.rounds.length - 1)[w] : [])}<span class="t">${t.pl.map(p => esc(p.name)).join(', ')}<small>${FN[t.format]} · ${new Date(t.at).toLocaleDateString('de')} · ${w !== null ? 'Sieg: ' + esc(t.pl[w].name) : f + (f === 1 ? ' Begegnung' : ' Begegnungen') + ' gespielt'}</small></span>${chev}</button>`;
+  };
+  const neu = btn('Neues Turnier', 'tnew');
+  return { title: 'Turnier', html: l.length ? list(l.map(line)) + cta(neu) : empty('cup', 'Noch kein Turnier', 'Zu zweit als Duell oder mit bis zu acht Spielern.', neu) };
 };
 A.topen = ({ id }) => go('tournament', { id });
-A.tnew = ({ id }) => { closeSheet(); const d = id && S.play.drafts.find(x => x.id === id); TS.draft = d || null; if (d) TS.n = d.names.length; fixFormat(); if (d) toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }]); else go('tsetup'); };
+A.tnew = ({ id }) => { closeSheet(); const d = id && S.play.drafts.find(x => x.id === id); TS.draft = d || null; if (d) TS.n = d.names.length; fixFormat(); if (d) toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }], 'push'); else go('tsetup'); };
 const fixFormat = () => { if (TS.n === 2) TS.format = 'duel'; else if (TS.format === 'duel') TS.format = 'rr'; };
 V.tsetup = () => {
   const d = TS.draft, n = TS.n, packs = d || TS.deal, pool = srcPool(), short = !d && TS.deal && uniq(pool, DS.noDup) < n * 2;
   const info = TS.format === 'duel' ? `Ihr spielt ${TS.len === 1 ? 'eine Runde' : TS.len + ' Runden'}. Weitere könnt ihr jederzeit spontan anhängen.` : TS.format === 'rr' ? `${n * (n - 1) / 2} Begegnungen. Sieg 3 Punkte, Unentschieden 1. Zusatzrunden sind jederzeit möglich.` : `${n - 1} Begegnungen. Wer verliert, ist raus.`;
-  return { title: 'Neues Turnier', html: `<div class="gh">Spieler</div><div class="list">${d ? d.names.map((x, i) => `<div class="row">${pair(d.taken[i])}<span class="t">${esc(x)}<small>${esc(deckName(d.taken[i]))}</small></span></div>`).join('') : `<div class="segrow">${seg('tset', n, [2, 3, 4, 5, 6, 7, 8].map(x => [x, x]), 'data-f="n"')}</div>${nameRows(n)}`}</div>
-  <div class="gh">Format</div><div class="list">${n > 2 ? `<div class="segrow">${seg('tset', TS.format, [['rr', 'Jeder gegen jeden'], ['ko', 'K.-o.']], 'data-f="format"')}</div>` : `<div class="segrow"><span>Runden im Duell</span>${seg('tset', TS.len, [[1, '1'], [3, '3'], [5, '5'], [7, '7']], 'data-f="len"')}</div>`}<div class="segrow" style="padding-top:0"><span>${n > 2 ? 'Pro Begegnung' : 'Pro Runde'}</span>${seg('tset', TS.bo, [[1, 'Ein Spiel'], [3, 'Best of 3']], 'data-f="bo"')}</div></div><p class="gf">${info}</p>
-  <div class="gh">Decks</div><div class="list">${d ? '' : sw('tdeal', TS.deal, 'Packs zufällig verteilen', TS.deal ? `Mit den Regeln aus dem Draft-Tab, ${pool.length} Packs` : 'Aus: Jeder bringt ein eigenes Deck mit')}${packs ? `<div class="segrow"><span>Nach jeder Runde</span>${seg('tset', TS.rd, [['keep', 'Behalten'], ['ask', 'Jeder wählt'], ['all', 'Alle neu']], 'data-f="rd"')}</div>` : ''}</div>
-  ${packs ? `<p class="gf">${{ keep: 'Alle spielen das ganze Turnier mit demselben Deck.', ask: 'Vor jeder Runde entscheidet jeder Spieler einzeln, ob er sein Deck behält oder neu draftet.', all: 'Vor jeder Runde bekommen alle neue Packs.' }[TS.rd]}</p>` : ''}${short ? `<p class="gf danger">Dafür sind nicht genug Packs in der Auswahl.</p>` : ''}
-  <div class="btns cta"><button class="btn" data-a="tstart" ${short ? 'disabled' : ''}>Turnier starten</button></div>` };
+  const who = d ? d.names.map((x, i) => `<div class="row">${pair(d.taken[i])}<span class="t">${esc(x)}<small>${esc(deckName(d.taken[i]))}</small></span></div>`)
+    : [`<div class="segrow">${seg('tset', n, [2, 3, 4, 5, 6, 7, 8].map(x => [x, x]), 'data-f="n"', 'Anzahl Spieler')}</div>`, nameRows(n)];
+  const rd = { keep: 'Alle spielen das ganze Turnier mit demselben Deck.', ask: 'Vor jeder Runde entscheidet jeder Spieler, ob er sein Deck behält oder neu draftet.', all: 'Vor jeder Runde bekommen alle neue Packs.' };
+  return { title: 'Neues Turnier', html: `${gh('Spieler')}${list(who)}
+  ${gh('Format')}${list(n > 2 ? `<div class="segrow">${seg('tset', TS.format, [['rr', 'Jeder gegen jeden'], ['ko', 'K.-o.']], 'data-f="format"', 'Format')}</div>` : segrow('Runden im Duell', seg('tset', TS.len, [[1, '1'], [3, '3'], [5, '5'], [7, '7']], 'data-f="len"', 'Runden im Duell')),
+    segrow(n > 2 ? 'Pro Begegnung' : 'Pro Runde', seg('tset', TS.bo, [[1, 'Ein Spiel'], [3, 'Best of 3']], 'data-f="bo"', 'Spiele')))}<p class="gf">${info}</p>
+  ${gh('Decks')}${list(!d && sw('tdeal', TS.deal, 'Packs zufällig verteilen', TS.deal ? `Regeln wie im Draft, ${pool.length} Packs` : 'Aus: Jeder bringt ein eigenes Deck mit'),
+    packs && segrow('Nach jeder Runde', seg('tset', TS.rd, [['keep', 'Behalten'], ['ask', 'Jeder wählt'], ['all', 'Alle neu']], 'data-f="rd"', 'Nach jeder Runde')))}
+  ${packs ? `<p class="gf">${rd[TS.rd]}</p>` : ''}${short ? '<p class="gf danger" role="status">Dafür sind nicht genug Packs in der Auswahl.</p>' : ''}
+  ${cta(btn('Turnier starten', 'tstart', { off: short }))}` };
 };
 A.tdeal = () => { TS.deal = !TS.deal; refresh(); };
 A.tset = d => { TS[d.f] = ['format', 'rd'].includes(d.f) ? d.k : +d.k; fixFormat(); refresh(); };
@@ -52,37 +61,57 @@ function advance(t) {
 function table(t) {
   const s = t.pl.map((_, i) => ({ i, w: 0, l: 0, d: 0, gw: 0, gl: 0, pts: 0 }));
   t.rounds.flat().filter(m => m.f && !m.bye).forEach(m => { const a = s[m.a], b = s[m.b], w = winner(m); a.gw += m.s[0]; a.gl += m.s[1]; b.gw += m.s[1]; b.gl += m.s[0]; if (w === null) { a.d++; b.d++; a.pts++; b.pts++; } else { const [x, y] = w === m.a ? [a, b] : [b, a]; x.w++; x.pts += 3; y.l++; } });
-  const h2h = (a, b) => t.rounds.flat().reduce((v, m) => { const w = winner(m); return !m.bye && m.f && ((m.a === a.i && m.b === b.i) || (m.a === b.i && m.b === a.i)) ? v + (w === a.i ? -1 : w === b.i ? 1 : 0) : v; }, 0);
-  return s.sort((a, b) => b.pts - a.pts || (b.gw - b.gl) - (a.gw - a.gl) || b.gw - a.gw || h2h(a, b));
+  const level = (a, b) => a.pts === b.pts && a.gw === b.gw && a.gl === b.gl, h2h = (a, b) => t.rounds.flat().reduce((v, m) => { const w = winner(m); return !m.bye && m.f && ((m.a === a.i && m.b === b.i) || (m.a === b.i && m.b === a.i)) ? v + (w === a.i ? -1 : w === b.i ? 1 : 0) : v; }, 0);
+  s.forEach(a => { a.h = s.reduce((v, b) => b !== a && level(a, b) ? v - h2h(a, b) : v, 0); }); // direkter Vergleich nur unter Punktgleichen
+  return s.sort((a, b) => b.pts - a.pts || (b.gw - b.gl) - (a.gw - a.gl) || b.gw - a.gw || b.h - a.h);
 }
 const allDone = t => t.rounds.flat().every(m => m.f);
-function champion(t) { if (t.format === 'ko') return winner(t.rounds.at(-1)[0]); if (!allDone(t)) return null; const s = table(t); return t.format === 'duel' && s[0].pts === s[1].pts && s[0].gw === s[1].gw ? null : s[0].i; }
+function champion(t) { if (t.format === 'ko') return winner(t.rounds.at(-1)[0]); if (!allDone(t)) return null; const [a, b] = table(t); return ['pts', 'gw', 'gl', 'h'].every(k => a[k] === b[k]) ? null : a.i; } // null = noch offen oder Gleichstand
+
+// Läuft diese Begegnung gerade im Lebenszähler?
+const isLive = (id, r, m) => !!L?.match && L.match.t === id && +L.match.r === +r && +L.match.m === +m;
+const dropLive = f => { if (L?.match && f(L.match)) { L = null; saveGame(); } };
+// Nächste offene Begegnung als [Runde, Nummer]
+function nextMatch(t) {
+  if (L?.match?.t === t.id) return [L.match.r, L.match.m];
+  for (let r = 0; r < t.rounds.length; r++) if (t.decks[r]) { const m = t.rounds[r].findIndex(g => !g.f && !g.bye && g.a !== null && g.b !== null); if (m >= 0) return [r, m]; }
+  return null;
+}
+const bigDeck = (ids, name) => ids?.length ? `<span class="pairbig">${ids.map(i => P[i] ? face(P[i]) : '').join('')}</span>` : emb(name);
+const roundName = (t, r) => t.format !== 'ko' ? `Runde ${r + 1}` : ['Finale', 'Halbfinale', 'Viertelfinale'][t.rounds.length - 1 - r];
 
 V.tournament = ({ id }) => {
-  const t = tour(id); if (!t) return { title: 'Turnier', html: '<div class="empty">Nicht gefunden.</div>' };
-  const w = champion(t), N = i => i === null ? 'offen' : esc(t.pl[i].name), dk = hasDecks(t), np = nextPrep(t), last = decksOf(t, t.rounds.length - 1), s = table(t), open = t.format !== 'ko';
-  const rn = r => open ? `Runde ${r + 1}` : ['Finale', 'Halbfinale', 'Viertelfinale'][t.rounds.length - 1 - r];
+  const t = tour(id); if (!t) return { title: 'Turnier', html: empty('cup', 'Nicht gefunden', 'Dieses Turnier ist nicht mehr gespeichert.') };
+  const w = champion(t), N = i => i === null ? 'offen' : esc(t.pl[i].name), dk = hasDecks(t), np = nextPrep(t), last = decksOf(t, t.rounds.length - 1), s = table(t), open = t.format !== 'ko', done = allDone(t);
   let h = '';
-  if (t.format === 'duel') { const [a, b] = [0, 1].map(i => s.find(x => x.i === i)); h += `<div class="duel"><div class="${w === 0 ? 'won1' : ''}">${dk ? `<span class="pairbig">${decksOf(t, t.decks.length - 1)[0].map(i => P[i] ? face(P[i]) : '').join('')}</span>` : emb(t.pl[0].name)}<b>${N(0)}</b></div><strong>${a.w}<i>:</i>${b.w}</strong><div class="${w === 1 ? 'won1' : ''}">${dk ? `<span class="pairbig">${decksOf(t, t.decks.length - 1)[1].map(i => P[i] ? face(P[i]) : '').join('')}</span>` : emb(t.pl[1].name)}<b>${N(1)}</b></div></div><p class="sub" style="text-align:center;margin:0">${w !== null ? N(w) + ' gewinnt das Duell' : allDone(t) ? 'Gleichstand. Hängt eine Runde an!' : `Runde ${t.rounds.findIndex(r => !r[0].f) + 1} von ${t.rounds.length}`}${a.d ? `, ${a.d} unentschieden` : ''}</p>`; }
-  else if (w !== null) h += `<div class="hero" style="--c:var(--fill);--k:var(--onfill);text-align:center">${last[w]?.length ? `<div class="grid" style="width:220px;margin:0 auto 14px">${last[w].map(i => P[i] ? face(P[i]) : '').join('')}</div>` : ic('cup', 52)}<h2>${N(w)} gewinnt</h2><p>${esc(deckName(last[w] || []))}</p></div>`;
-  if (np > 0) h += `<div class="btns"><button class="btn" data-a="tprep" data-id="${id}">${ic('draft', 24)}${rn(np)} vorbereiten</button></div>`;
-  if (open && allDone(t)) h += `<div class="btns"><button class="btn ${w !== null && t.format !== 'duel' ? 'sec' : ''}" data-a="tadd" data-id="${id}">${ic('plus', 24)}Runde anhängen</button></div>`;
-  if (t.format === 'ko' && w !== null) h += `<div class="btns"><button class="btn sec" data-a="trematch" data-id="${id}">Noch ein Turnier mit denselben Spielern</button></div>`;
-  if (t.format === 'rr') h += `<div class="gh">Tabelle</div><div class="list"><table><tr><th></th><th>Name</th><th>S-U-N</th><th>Spiele</th><th>Pkt.</th></tr>${s.map((x, k) => `<tr><td>${k + 1}</td><td>${N(x.i)}<small>${esc(deckName(decksOf(t, t.decks.length - 1)[x.i]))}</small></td><td>${x.w}-${x.d}-${x.l}</td><td>${x.gw}:${x.gl}</td><td>${x.pts}</td></tr>`).join('')}</table></div>`;
+  if (t.format === 'duel') {
+    const [a, b] = [0, 1].map(i => s.find(x => x.i === i)), side = i => `<div class="${w === i ? 'won1' : ''}">${bigDeck(dk ? decksOf(t, t.decks.length - 1)[i] : [], t.pl[i].name)}<b>${N(i)}</b></div>`;
+    h += `<div class="duel">${side(0)}<strong>${a.w}<i>:</i>${b.w}</strong>${side(1)}</div><p class="sub mid">${w !== null ? N(w) + ' gewinnt das Duell' : done ? 'Gleichstand. Hängt eine Runde an!' : `Runde ${t.rounds.findIndex(r => !r[0].f) + 1} von ${t.rounds.length}`}${a.d ? `, ${a.d} unentschieden` : ''}</p>`;
+  } else if (w !== null) h += `<div class="champ">${last[w]?.length ? bigDeck(last[w]) : ic('cup')}<b>${N(w)} gewinnt</b><p class="sub mid">${esc(deckName(last[w] || []))}</p></div>`;
+  else if (t.format === 'rr' && done) h += '<p class="sub mid">Gleichstand an der Spitze. Hängt eine Runde an!</p>';
+  if (t.format === 'rr') h += `${gh('Tabelle')}<div class="list"><table><tr><th></th><th>Name</th><th>S-U-N</th><th>Spiele</th><th>Pkt.</th></tr>${s.map((x, k) => `<tr><td>${k + 1}</td><td>${N(x.i)}<small>${esc(deckName(decksOf(t, t.decks.length - 1)[x.i]))}</small></td><td>${x.w}-${x.d}-${x.l}</td><td>${x.gw}:${x.gl}</td><td>${x.pts}</td></tr>`).join('')}</table></div>`;
   h += t.rounds.map((ms, r) => {
     const out = t.format === 'rr' && t.pl.length % 2 ? t.pl.findIndex((_, i) => !ms.some(m => m.a === i || m.b === i)) : -1, rdy = !!t.decks[r], neu = r > 0 && rdy && dk && t.rd !== 'keep' || r > 0 && rdy && t.decks[r] !== t.decks[r - 1] && dk;
-    const D_ = i => dk && rdy && i !== null && (r === 0 || neu) ? `<small>${esc(deckName(t.decks[r][i]))}</small>` : '';
-    return `<div class="gh"><span>${rn(r)}</span>${out >= 0 ? `<span style="font-weight:400">${N(out)} setzt aus</span>` : !rdy ? '<span style="font-weight:400">wartet</span>' : ''}</div><div class="list ${rdy ? '' : 'wait'}">${ms.map((m, i) => m.bye ? `<div class="vs" style="grid-template-columns:1fr auto"><span>${N(m.a)}</span><span class="l">Freilos</span></div>` : `<button class="vs" data-a="tmatch" data-id="${id}" data-r="${r}" data-m="${i}" ${m.a === null || m.b === null || !rdy ? 'disabled' : ''}><span class="${m.f && winner(m) === m.a ? 'w' : m.f || m.a === null ? 'l' : ''}">${N(m.a)}${D_(m.a)}</span><b>${m.f || m.s[0] + m.s[1] ? m.s.join(' : ') : 'vs'}</b><span class="${m.f && winner(m) === m.b ? 'w' : m.f || m.b === null ? 'l' : ''}">${N(m.b)}${D_(m.b)}</span></button>`).join('')}</div>`;
+    const deck = i => dk && rdy && i !== null && (r === 0 || neu) ? `<small>${esc(deckName(t.decks[r][i]))}</small>` : '';
+    const side = (m, i) => `<span class="${m.f && winner(m) === i ? 'w' : m.f || i === null ? 'l' : ''}">${N(i)}${deck(i)}</span>`;
+    const mid_ = (m, i) => isLive(id, r, i) ? '<b class="open live">läuft</b>' : m.f || m.s[0] + m.s[1] ? `<b>${m.s.join(' : ')}</b>` : '<b class="open">vs</b>';
+    const line = (m, i) => m.bye ? `<div class="vs bye"><span>${N(m.a)}</span><span class="l">Freilos</span></div>` : `<button class="vs" data-a="tmatch" data-id="${id}" data-r="${r}" data-m="${i}" ${m.a === null || m.b === null || !rdy ? 'disabled' : ''}>${side(m, m.a)}${mid_(m, i)}${side(m, m.b)}</button>`;
+    return `${gh(roundName(t, r), out >= 0 ? N(out) + ' setzt aus' : rdy ? '' : 'wartet')}<div class="list ${rdy ? '' : 'wait'}">${ms.map(line).join('')}</div>`;
   }).join('');
-  if (open && !allDone(t)) h += `<div class="btns"><button class="btn sec" data-a="tadd1" data-id="${id}">${ic('plus', 22)}Weitere Runde einplanen</button></div>`;
-  return { title: FN[t.format], html: h + `<div class="btns"><button class="btn sec danger" data-a="tdel" data-id="${id}">Turnier löschen</button></div>` };
+  // Hauptknopf: immer der nächste Schritt
+  const nm = nextMatch(t), g = nm && t.rounds[nm[0]][nm[1]];
+  h += cta(nm ? isLive(id, ...nm) ? btn('Partie fortsetzen', 'resume') : btn(`Weiter: ${N(g.a)} gegen ${N(g.b)}`, 'tplay', { d: { id, r: nm[0], m: nm[1] } })
+    : np > 0 ? btn(roundName(t, np) + ' vorbereiten', 'tprep', { d: { id } })
+    : open ? btn('Runde anhängen', 'tadd', { d: { id }, art: w !== null ? 'sec' : '' }) : btn('Noch ein Turnier', 'trematch', { d: { id }, art: 'sec' }));
+  return { title: FN[t.format], right: `<button data-a="tmenu" data-id="${id}" aria-label="Mehr">${ic('more')}</button>`, html: h };
 };
+A.tmenu = ({ id }) => { const t = tour(id); sheet('Turnier', () => list(t.format !== 'ko' && !allDone(t) && row({ a: 'tadd1', d: { id }, icon: 'plus', text: 'Weitere Runde einplanen' }), row({ a: 'trematch', d: { id }, icon: 'again', text: 'Neues Turnier mit denselben Spielern' })) + list(row({ a: 'tdel', d: { id }, icon: 'trash', text: 'Turnier löschen', danger: 1 })), { cancel: true }); };
 // neue Runde: Duell mit getauschten Seiten, Jeder-gegen-jeden wiederholt den Spielplan
 const extra = t => { const n = t.pl.length, cyc = t.format === 'duel' ? 1 : n % 2 ? n : n - 1; return t.rounds[t.rounds.length - cyc].map(m => M(m.b, m.a)); };
-A.tadd1 = ({ id }) => { const t = tour(id); t.rounds.push(extra(t)); advance(t); syncCup(t); save('play'); refresh(); toast('Runde ' + t.rounds.length + ' eingeplant'); };
+A.tadd1 = ({ id }) => { closeSheet(); const t = tour(id); t.rounds.push(extra(t)); advance(t); syncCup(t); save('play'); refresh(); toast('Runde ' + t.rounds.length + ' eingeplant'); };
 A.tadd = ({ id }) => { const t = tour(id); if (hasDecks(t)) return prep(t, true); A.tadd1({ id }); };
 A.tprep = ({ id }) => prep(tour(id), false);
-A.trematch = ({ id }) => { const t = tour(id); t.pl.forEach((p, i) => { names[i] = p.name; }); saveNames(); Object.assign(TS, { n: t.pl.length, format: t.format, bo: t.bo, rd: t.rd, deal: hasDecks(t), draft: null }); toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }]); };
+A.trematch = ({ id }) => { const t = tour(id); t.pl.forEach((p, i) => { names[i] = p.name; }); saveNames(); Object.assign(TS, { n: t.pl.length, format: t.format, bo: t.bo, rd: t.rd, deal: hasDecks(t), draft: null }); toTab('tour', [{ v: 'tour' }, { v: 'tsetup' }], 'push'); };
 
 // ---- Runde vorbereiten: jeder behält sein Deck oder draftet allein neu
 let RD = null;
@@ -94,17 +123,25 @@ const redPool = (t, p) => { // verfügbar: nicht bei anderen, nicht das eigene a
 };
 const cfgPool = t => { const s = t.cfg?.src || 'cube'; return s === 'cube' ? inPool() : Object.keys(P).filter(i => P[i].set === s && !P[i].open); };
 V.redraft = () => {
-  const t = RD && tour(RD.id); if (!t) return { title: 'Runde', html: '<div class="empty">Nicht gefunden.</div>' };
-  const old = decksOf(t, RD.r - 1), ps = inRound(t, RD.r), any = ps.some(i => RD.neu[i]), ok = RD.how === 'random' || ps.every(i => !RD.neu[i] || RD.pick[i].length === 2);
-  return { title: `Runde ${RD.r + 1}`, html: `<div class="btns two" style="margin:4px 0 6px"><button class="btn sec" data-a="rdall" data-k="0">Alle behalten</button><button class="btn sec" data-a="rdall" data-k="1">Alle neu</button></div>
-  ${ps.map(i => `<div class="gh"><span style="font:700 22px/1.2 var(--disp);color:var(--ink)">${esc(t.pl[i].name)}</span></div><div class="rdp ${RD.neu[i] ? 'neu' : ''}"><div class="two">${(RD.neu[i] && RD.how === 'pick' && RD.pick[i].length ? RD.pick[i] : old[i]).map(k => P[k] ? face(P[k]) : '').join('')}</div><div class="rdc">${seg('rdset', RD.neu[i] ? 1 : 0, [[0, 'Behalten'], [1, 'Neu']], `data-n="${i}"`)}<p>${RD.neu[i] ? RD.how === 'random' ? 'Bekommt zwei neue Packs zugelost.' : RD.pick[i].length === 2 ? esc(deckName(RD.pick[i])) : 'Wählt zwei Packs aus.' : esc(deckName(old[i]))}</p>${RD.neu[i] && RD.how === 'pick' ? `<button class="btn sec" data-a="rdpick" data-n="${i}">Packs wählen</button>` : ''}</div></div>`).join('')}
-  ${any ? `<div class="gh">Neue Packs</div>${seg('rdhow', RD.how, [['random', 'Zufällig'], ['pick', 'Selbst aussuchen']])}<p class="gf">Die alten eigenen Packs kommen dabei nicht noch einmal.</p>` : ''}
-  <div class="btns cta"><button class="btn" data-a="rdgo" ${ok ? '' : 'disabled'}>Runde ${RD.r + 1} starten</button></div>` };
+  const t = RD && tour(RD.id); if (!t) return { title: 'Runde', html: empty('cup', 'Nicht gefunden', 'Dieses Turnier ist nicht mehr gespeichert.') };
+  const old = decksOf(t, RD.r - 1), ps = inRound(t, RD.r), any = ps.some(i => RD.neu[i]), pick = RD.how === 'pick', ok = !pick || ps.every(i => !RD.neu[i] || RD.pick[i].length === 2);
+  const say = i => esc(!RD.neu[i] ? deckName(old[i]) : !pick ? 'Bekommt zwei neue Packs zugelost.' : RD.pick[i].length === 2 ? deckName(RD.pick[i]) : 'Wählt zwei Packs aus.');
+  const one = i => `<h2 class="gh big">${esc(t.pl[i].name)}</h2><div class="rdp ${RD.neu[i] ? 'neu' : ''}"><div class="two">${(RD.neu[i] && pick && RD.pick[i].length ? RD.pick[i] : old[i]).map(k => P[k] ? face(P[k]) : '').join('')}</div><div class="rdc">${seg('rdset', RD.neu[i] ? 1 : 0, [[0, 'Behalten'], [1, 'Neu']], `data-n="${i}"`, 'Deck von ' + esc(t.pl[i].name))}<p>${say(i)}</p>${RD.neu[i] && pick ? btn('Packs wählen', 'rdpick', { d: { n: i }, art: 'sec' }) : ''}</div></div>`;
+  return { title: `Runde ${RD.r + 1}`, html: `<div class="btns two">${btn('Alle behalten', 'rdall', { d: { k: 0 }, art: 'sec' })}${btn('Alle neu', 'rdall', { d: { k: 1 }, art: 'sec' })}</div>${ps.map(one).join('')}
+  ${any ? `${gh('Neue Packs')}${seg('rdhow', RD.how, [['random', 'Zufällig'], ['pick', 'Selbst aussuchen']], '', 'Neue Packs')}<p class="gf">Die alten eigenen Packs kommen dabei nicht noch einmal.</p>` : ''}
+  ${cta(btn(`Runde ${RD.r + 1} starten`, 'rdgo', { off: !ok }))}` };
 };
 A.rdall = d => { RD.neu = RD.neu.map(() => !!+d.k); refresh(); };
 A.rdset = d => { RD.neu[+d.n] = !!+d.k; if (!+d.k) RD.pick[+d.n] = []; refresh(); };
 A.rdhow = d => { RD.how = d.k; refresh(); };
-A.rdpick = d => { const i = +d.n, t = tour(RD.id); sheet('Packs für ' + t.pl[i].name, () => { const l = redPool(t, i).sort((a, b) => 'WUBRG'.indexOf(P[a].col) - 'WUBRG'.indexOf(P[b].col)); return `<p class="sub" style="margin:0;text-align:center">${RD.pick[i].length} von 2 gewählt</p><div class="grid g3">${l.map(k => { const on = RD.pick[i].includes(k); return `<button class="tile ${on ? 'sel' : ''}" data-a="rdt" data-n="${i}" data-id="${k}" aria-label="${esc(P[k].name)}" aria-pressed="${on}">${face(P[k])}${on ? `<span class="bd l">${ic('check', 18)}</span>` : ''}</button>`; }).join('')}</div>`; }); };
+A.rdpick = d => {
+  const i = +d.n, t = tour(RD.id);
+  sheet('Packs für ' + t.pl[i].name, () => {
+    const l = redPool(t, i).sort((a, b) => 'WUBRG'.indexOf(P[a].col) - 'WUBRG'.indexOf(P[b].col));
+    const one = k => { const on = RD.pick[i].includes(k); return `<button class="tile ${on ? 'sel' : ''}" data-a="rdt" data-n="${i}" data-id="${esc(k)}" aria-label="${esc(P[k].name)}" aria-pressed="${on}">${face(P[k])}${on ? `<span class="mk">${ic('check', 14)}</span>` : ''}</button>`; };
+    return `<p class="sub mid" role="status">${RD.pick[i].length} von 2 gewählt</p><div class="grid g3">${l.map(one).join('')}</div>`;
+  });
+};
 A.rdt = d => { const a = RD.pick[+d.n], t = tour(RD.id), k = a.indexOf(d.id); if (k >= 0) a.splice(k, 1); else { if (a.length === 2) a.shift(); if (t.cfg?.noDup && a.some(x => P[x].theme === P[d.id].theme)) return toast('Jedes Thema nur einmal.'); a.push(d.id); } refresh(); };
 A.rdgo = () => {
   const t = tour(RD.id), old = decksOf(t, RD.r - 1), ps = inRound(t, RD.r), neu = ps.filter(i => RD.neu[i]), ns = t.pl.map(p => p.name); let dk = old.map(a => [...a]);
@@ -121,20 +158,21 @@ A.rdgo = () => {
 
 // ---- Ergebnisse
 A.tmatch = ({ id, r, m }) => {
-  const t = tour(id), g = t.rounds[r][m], a = esc(t.pl[g.a].name), b = esc(t.pl[g.b].name), q = `data-id="${id}" data-r="${r}" data-m="${m}"`, dk = decksOf(t, r);
+  const t = tour(id), g = t.rounds[r][m], a = esc(t.pl[g.a].name), b = esc(t.pl[g.b].name), dk = decksOf(t, r);
   const res = t.bo === 1 ? [[1, 0], [0, 1]] : [[2, 0], [2, 1], [1, 2], [0, 2]]; if (t.format !== 'ko') res.push(t.bo === 1 ? [0, 0] : [1, 1]);
-  sheet(`Runde ${+r + 1}`, () => `<div class="duel sm"><div>${dk[g.a]?.length ? `<span class="pairbig">${dk[g.a].map(i => P[i] ? face(P[i]) : '').join('')}</span>` : emb(t.pl[g.a].name)}<b>${a}</b></div><strong><i>vs</i></strong><div>${dk[g.b]?.length ? `<span class="pairbig">${dk[g.b].map(i => P[i] ? face(P[i]) : '').join('')}</span>` : emb(t.pl[g.b].name)}<b>${b}</b></div></div>${g.f ? '' : `<div class="btns" style="margin:0"><button class="btn" data-a="tplay" ${q}>${ic('heart', 24)}Mit Lebenszähler spielen</button></div>`}
-  <div class="gh">Ergebnis eintragen</div><div class="list">${res.map(([x, y]) => `<button class="row" data-a="tres" ${q} data-x="${x}" data-y="${y}"><span class="t">${x > y ? a + ' gewinnt' : x < y ? b + ' gewinnt' : 'Unentschieden'}</span><span class="r">${x} : ${y}${g.f && g.s[0] === x && g.s[1] === y ? `<span class="act">${ic('check', 22)}</span>` : ''}</span></button>`).join('')}${g.f || g.s[0] + g.s[1] ? `<button class="row danger" data-a="tres" ${q} data-x="-1">Ergebnis löschen</button>` : ''}</div>
-  ${dk[g.a]?.length === 2 ? `<div class="gh">Nach dem Spiel</div><div class="list"><button class="row act" data-a="split" data-x="${dk[g.a][0]}" data-y="${dk[g.a][1]}">Deck von ${a} auseinandersortieren</button><button class="row act" data-a="split" data-x="${dk[g.b][0]}" data-y="${dk[g.b][1]}">Deck von ${b} auseinandersortieren</button></div>` : ''}`);
+  const d = { id, r, m }, side = i => `<div>${bigDeck(dk[i], t.pl[i].name)}<b>${esc(t.pl[i].name)}</b></div>`, live = isLive(id, r, m);
+  sheet(roundName(t, +r), () => `<div class="duel sm">${side(g.a)}<strong><i>vs</i></strong>${side(g.b)}</div>${g.f ? '' : live ? btn('Partie fortsetzen', 'resume', { icon: 'heart' }) : btn('Mit Lebenszähler spielen', 'tplay', { d, icon: 'heart' })}
+  ${gh('Ergebnis eintragen')}${list(res.map(([x, y]) => row({ a: 'tres', d: { ...d, x, y }, text: x > y ? a + ' gewinnt' : x < y ? b + ' gewinnt' : 'Unentschieden', end: `${x} : ${y}${g.f && g.s[0] === x && g.s[1] === y ? ic('check', 22) : ''}` })), (g.f || g.s[0] + g.s[1]) && row({ a: 'tres', d: { ...d, x: -1 }, text: 'Ergebnis löschen', danger: 1 }))}
+  ${dk[g.a]?.length === 2 ? gh('Nach dem Spiel') + list([g.a, g.b].map(i => row({ a: 'split', d: { x: dk[i][0], y: dk[i][1] }, text: `Deck von ${esc(t.pl[i].name)} sortieren`, nav: 1 }))) : ''}`, { cancel: true });
 };
 const mid = (t, r, m) => `m${t.id}.${r}.${m}`;
 function syncStats(t) { t.rounds.forEach((ms, r) => ms.forEach((g, m) => { const id = mid(t, r, m), e = S.stat.log.find(x => x.id === id && !x.x); if (g.f && !g.bye) { const s = [...g.s], ns = [t.pl[g.a].name, t.pl[g.b].name], dk = decksOf(t, r); if (!e || e.s.join() !== s.join() || e.ns.join() !== ns.join()) addLog({ id, at: Date.now(), k: 'm', ns, s, dr: +(s[0] + s[1] === 0), pk: [dk[g.a] || [], dk[g.b] || []], ms: g.ms, tn: g.tn }); } else if (e) dropLog(id); })); syncCup(t); }
 function syncCup(t) { const w = champion(t), id = 't' + t.id, e = S.stat.log.find(x => x.id === id && !x.x); if (w !== null) { if (e?.ns[0] !== t.pl[w].name) addLog({ id, at: Date.now(), k: 't', ns: [t.pl[w].name], s: [] }); } else dropLog(id); }
-A.tres = ({ id, r, m, x, y }) => { const t = tour(id), g = t.rounds[r][m]; g.f = +x >= 0; g.s = g.f ? [+x, +y] : [0, 0]; if (!g.f) { delete g.ms; delete g.tn; } advance(t); syncStats(t); save('play'); closeSheet(); refresh(); };
+A.tres = ({ id, r, m, x, y }) => { const t = tour(id), g = t.rounds[r][m]; dropLive(() => isLive(id, r, m)); g.f = +x >= 0; g.s = g.f ? [+x, +y] : [0, 0]; if (!g.f) { delete g.ms; delete g.tn; } advance(t); syncStats(t); save('play'); closeSheet(); refresh(); };
 A.tplay = ({ id, r, m }) => { const t = tour(id), g = t.rounds[r][m], dk = decksOf(t, r), pk = [dk[g.a] || [], dk[g.b] || []], ns = [t.pl[g.a].name, t.pl[g.b].name]; startGame({ names: ns, start: 20, cmd: false, col: pk[0].length ? packCols({ taken: pk }) : [prof(ns[0])?.col || 'U', prof(ns[1])?.col || 'R'], pk, match: { t: id, r: +r, m: +m } }); };
 // Vom Lebenszähler: ein gewonnenes Spiel. true = Begegnung entschieden
 function addWin(k, side, tm) { const t = tour(k.t), g = t?.rounds[k.r]?.[k.m]; if (!g || g.f) return true; g.s[side]++; g.f = g.s[side] >= (t.bo === 1 ? 1 : 2); if (tm) { g.ms = tm.ms.map((v, i) => v + (g.ms?.[i] || 0)); g.tn = tm.tn.map((v, i) => v + (g.tn?.[i] || 0)); } advance(t); syncStats(t); save('play'); return g.f; }
-A.tdel = ({ id }) => ask('Turnier löschen?', 'Die gespielten Partien bleiben in der Statistik.', 'Löschen', () => { S.play.tours = S.play.tours.filter(t => t.id !== id); save('play'); A.back(); });
+A.tdel = ({ id }) => ask('Turnier löschen?', 'Die gespielten Partien bleiben in der Statistik.', 'Löschen', () => { dropLive(m => m.t === id); S.play.tours = S.play.tours.filter(t => t.id !== id); save('play'); A.back(); });
 function migrateTours() { // ältere Turniere ohne Runden-Decks und noch nicht gezählte Ergebnisse
-  for (const t of S.play.tours) { t.decks ||= [t.pl.map(p => p.packs || [])]; t.rd ||= 'keep'; t.cfg ||= { src: 'cube', noDup: true, diff: false, rep: 0, repM: 'pack' }; advance(t); }
+  for (const t of S.play.tours) { t.decks ||= [t.pl.map(p => p.packs || [])]; t.rd ||= 'keep'; t.cfg ||= { src: 'cube', noDup: true, diff: false, rep: 0, repM: 'pack' }; advance(t); if (champion(t) === null) dropLog('t' + t.id); } // Gleichstände zählten früher als Sieg
 }

@@ -13,23 +13,28 @@ const saveDS = () => ls.set('draftset', DS), saveX = () => ls.set('draft', X);
 const srcPool = () => DS.src === 'cube' ? inPool() : Object.keys(P).filter(i => P[i].set === DS.src && !P[i].open);
 const uniq = (ids, dup) => dup ? new Set(ids.map(i => P[i].theme)).size : ids.length;
 
+const modeOf = k => MODES.find(m => m[0] === k) || MODES[0];
 V.draft = () => {
-  const pool = srcPool(), have = uniq(pool, DS.noDup), need = DS.n * 2 + (DS.mode === 'ban' ? DS.n : 0), dl = S.play.drafts, runs = Array.from({ length: DS.n }, (_, i) => hist(names[i]).length), mx = Math.min(10, Math.max(...runs)), rep = Math.min(DS.rep, mx);
-  return { title: 'Draft', html: `${X ? `<button class="note" data-a="dresume">${ic('draft', 30)}<span><b>Draft läuft</b>${esc(MODES.find(m => m[0] === X.mode)[1])}, ${X.names.map(esc).join(', ')}</span>${chev}</button>` : ''}
-  <div class="gh" style="padding-top:4px">Modus</div><div class="list">${MODES.map(([k, l, s]) => `<button class="row" data-a="dmode" data-k="${k}" role="radio" aria-checked="${DS.mode === k}"><span class="t">${l}<small>${s}</small></span><span class="ck ${DS.mode === k ? 'on' : ''}">${ic('check', 18)}</span></button>`).join('')}</div>
-  <div class="gh">Spieler</div><div class="list"><div class="segrow">${seg('dn', DS.n, [2, 3, 4, 5, 6, 7, 8].map(n => [n, n]))}</div>${nameRows(DS.n)}</div>
-  <div class="gh">Packs</div><div class="list"><button class="row" data-a="dsrc"><span class="t">Auswahl aus</span><span class="r">${DS.src === 'cube' ? 'Mein Cube' : esc(setName(DS.src))} (${pool.length})${chev}</span></button>
-  ${sw('dopt', DS.noDup, 'Jedes Thema nur einmal', '', 'data-k="noDup"')}${sw('dopt', DS.diff, 'Immer zwei Farben', 'Kein Spieler bekommt zwei Packs derselben Farbe', 'data-k="diff"')}</div>
-  ${['random', 'half'].includes(DS.mode) ? `<div class="gh">Wiederholungen vermeiden</div><div class="list"><div class="row"><span class="t">Letzte Runden sperren<small>${mx ? rep ? `Niemand bekommt, was er in den letzten ${rep === 1 ? 'Runde' : rep + ' Runden'} hatte`.replace('den letzten Runde', 'der letzten Runde') : 'Aus' : 'Geht, sobald ein Spieler mit eigenem Namen schon einmal gedraftet hat'}</small></span><span class="stepper"><button data-a="drep" data-d="-1" ${rep ? '' : 'disabled'} aria-label="Weniger Runden">−</button><b>${rep}</b><button data-a="drep" data-d="1" ${rep < mx ? '' : 'disabled'} aria-label="Mehr Runden">+</button></span></div>${rep ? `<div class="segrow">${seg('drepm', DS.repM, [['pack', 'Einzelne Packs'], ['combo', 'Nur gleiche Kombination']])}</div>` : ''}</div>${mx ? `<p class="gf">Gespielte Runden: ${runs.map((n, i) => isNamed(names[i]) ? `${esc(nameOf(i))} ${n}` : '').filter(Boolean).join(', ')}</p>` : ''}` : ''}
-  ${have < need ? `<p class="gf danger">Dafür brauchst du mindestens ${need} ${DS.noDup ? 'verschiedene Themen' : 'Packs'}, in der Auswahl sind ${have}.</p>` : ''}
-  <div class="btns cta"><button class="btn" data-a="dstart" ${have < need ? 'disabled' : ''}>Draft starten</button></div>
-  ${dl.length ? `<div class="gh">Letzte Drafts</div><div class="list">${dl.slice(0, 10).map(d => `<button class="row" data-a="dopen" data-id="${d.id}">${pair(d.taken[0])}<span class="t">${d.names.map(esc).join(', ')}<small>${esc(MODES.find(m => m[0] === d.mode)?.[1])} · ${new Date(d.at).toLocaleDateString('de')}</small></span>${chev}</button>`).join('')}</div>` : ''}` };
+  const pool = srcPool(), have = uniq(pool, DS.noDup), need = DS.n * 2 + (DS.mode === 'ban' ? DS.n : 0), dl = S.play.drafts;
+  const runs = Array.from({ length: DS.n }, (_, i) => hist(names[i]).length), mx = Math.min(10, Math.max(...runs)), rep = Math.min(DS.rep, mx), m = modeOf(DS.mode);
+  const lock = !mx ? 'Geht, sobald ein Spieler mit eigenem Namen schon einmal gedraftet hat' : !rep ? 'Aus' : `Niemand bekommt, was er in ${rep === 1 ? 'der letzten Runde' : `den letzten ${rep} Runden`} hatte`;
+  const old = d => `<button class="row" data-a="dopen" data-id="${d.id}">${pair(d.taken[0])}<span class="t">${d.names.map(esc).join(', ')}<small>${esc(modeOf(d.mode)[1])} · ${new Date(d.at).toLocaleDateString('de')}</small></span>${chev}</button>`;
+  return { title: 'Draft', html: `${X ? notice('Draft läuft', `${esc(modeOf(X.mode)[1])}, ${X.names.map(esc).join(', ')}`, '<em>Weiter</em>', 'dresume') : ''}
+  ${gh('Spieler')}${list(`<div class="segrow">${seg('dn', DS.n, [2, 3, 4, 5, 6, 7, 8].map(n => [n, n]), '', 'Anzahl Spieler')}</div>`, nameRows(DS.n))}
+  ${gh('Modus')}${list(row({ a: 'dmodes', text: m[1], sub: m[2], nav: 1 }))}
+  ${gh('Packs')}${list(row({ a: 'dsrc', text: 'Auswahl aus', end: `${DS.src === 'cube' ? 'Mein Cube' : esc(setName(DS.src))} (${pool.length})`, nav: 1 }),
+    sw('dopt', DS.noDup, 'Jedes Thema nur einmal', '', 'data-k="noDup"'), sw('dopt', DS.diff, 'Immer zwei Farben', 'Kein Spieler bekommt zwei Packs derselben Farbe', 'data-k="diff"'),
+    ['random', 'half'].includes(DS.mode) && `<div class="row"><span class="t">Letzte Runden sperren<small>${lock}</small></span><span class="stepper"><button data-a="drep" data-d="-1" ${rep ? '' : 'disabled'} aria-label="Weniger Runden">−</button><b>${rep}</b><button data-a="drep" data-d="1" ${rep < mx ? '' : 'disabled'} aria-label="Mehr Runden">+</button></span></div>${rep ? `<div class="segrow">${seg('drepm', DS.repM, [['pack', 'Einzelne Packs'], ['combo', 'Gleiche Kombination']], '', 'Was gesperrt wird')}</div>` : ''}`)}
+  ${have < need ? `<p class="gf danger" role="status">Dafür brauchst du mindestens ${need} ${DS.noDup ? 'verschiedene Themen' : 'Packs'}, in der Auswahl sind ${have}.</p>` : ''}
+  ${dl.length ? gh('Letzte Drafts') + list(dl.slice(0, 10).map(old)) : ''}
+  ${cta(btn('Draft starten', 'dstart', { off: have < need, art: X ? 'sec' : '' }))}` };
 };
-A.dmode = d => { DS.mode = d.k; saveDS(); refresh(); }; A.dn = d => { DS.n = +d.k; saveDS(); refresh(); };
+A.dmodes = () => sheet('Modus', () => list(MODES.map(([k, l, s]) => row({ a: 'dmode', d: { k }, text: l, sub: s, end: DS.mode === k ? ic('check', 22) : '' }))), { cancel: true });
+A.dmode = d => { DS.mode = d.k; saveDS(); closeSheet(); refresh(); }; A.dn = d => { DS.n = +d.k; saveDS(); refresh(); };
 A.drep = d => { const mx = Math.min(10, Math.max(...Array.from({ length: DS.n }, (_, i) => hist(names[i]).length))); DS.rep = Math.max(0, Math.min(mx, Math.min(DS.rep, mx) + +d.d)); saveDS(); refresh(); };
 A.drepm = d => { DS.repM = d.k; saveDS(); refresh(); };
 A.dopt = d => { DS[d.k] = !DS[d.k]; saveDS(); refresh(); };
-A.dsrc = () => sheet('Auswahl aus', () => `<div class="list">${[['cube', 'Mein Cube'], ...D.sets].map(([k, l]) => `<button class="row" data-a="dsrcset" data-k="${k}"><span class="t">${esc(l)}<small>${k === 'cube' ? inPool().length : D.packs.filter(p => p[1] === k).length} Packs</small></span>${DS.src === k ? `<span class="act">${ic('check', 22)}</span>` : ''}</button>`).join('')}</div><p class="gf">Welche Packs im Cube sind, stellst du beim jeweiligen Pack ein.</p>`);
+A.dsrc = () => sheet('Auswahl aus', () => list([['cube', 'Mein Cube'], ...D.sets].map(([k, l]) => row({ a: 'dsrcset', d: { k }, text: esc(l), sub: `${k === 'cube' ? inPool().length : D.packs.filter(p => p[1] === k).length} Packs`, end: DS.src === k ? ic('check', 22) : '' }))) + '<p class="gf">Welche Packs im Cube sind, stellst du beim jeweiligen Pack ein.</p>', { cancel: true });
 A.dsrcset = d => { DS.src = d.k; saveDS(); closeSheet(); refresh(); };
 
 // Welche Packs darf Spieler p jetzt nehmen?
@@ -60,7 +65,8 @@ function dealRandom(x, ps) {
   x.taken = best.taken; if (bestBad) toast(why);
 }
 const olds = (ns, rep, not) => ns.map(n => hist(n, not).slice(0, rep));
-A.dstart = () => { if (X && X.step + X.taken.flat().length) return ask('Neuen Draft starten?', 'Der laufende Draft wird verworfen.', 'Neu starten', startDraft); startDraft(); };
+const draftRuns = () => !!X && X.step + X.taken.flat().length > 0;
+A.dstart = () => { if (draftRuns()) return ask('Neuen Draft starten?', 'Der laufende Draft wird verworfen.', 'Neu starten', startDraft); startDraft(); };
 function startDraft() {
   const n = DS.n, all = [...Array(n).keys()], o = shuffle(all), rev = [...o].reverse(), t = (l, k) => l.map(p => ({ p, k }));
   X = { id: uid(), at: Date.now(), mode: DS.mode, names: all.map(nameOf), noDup: DS.noDup, diff: DS.diff, src: DS.src, pool: srcPool(), rep: DS.rep, repM: DS.repM, order: o, step: 0, offer: null, taken: all.map(() => []), bans: [], undo: [], turns: [], who: 0 };
@@ -74,24 +80,30 @@ function startDraft() {
   if (X.offer) popOffer(); if (X.mode === 'half') draw(X.names.map((n, p) => [p, X.taken[p][0], 'zieht das erste Pack']), X.names, 'Weiter zur Wahl');
 }
 function offer() { const t = X.turns[X.step]; X.offer = t?.k === 'offer' ? shuffle(avail(X, t.p)).slice(0, 3) : null; }
-A.dresume = () => go('dplay');
+A.dresume = () => tab === 'draft' ? go('dplay') : toTab('draft', [{ v: 'draft' }, { v: 'dplay' }], 'push');
 const deckName = ids => ids.map(i => P[i]?.name || '?').join(' + ');
 
 V.dplay = () => {
-  if (!X) return { title: 'Draft', html: '<div class="empty">Kein laufender Draft.</div>' };
-  const free = X.mode === 'free', t = free ? { p: X.who, k: 'pick' } : X.turns[X.step], undo = X.undo.length ? '<button data-a="dundo">Rückgängig</button>' : '', full = free && X.taken[X.who].length >= 2;
+  if (!X) return { title: 'Draft', html: empty('draft', 'Kein laufender Draft', 'Starte einen neuen über „Draft“.') };
+  const free = X.mode === 'free', t = free ? { p: X.who, k: 'pick' } : X.turns[X.step], full = free && X.taken[X.who].length >= 2;
   const mine = X.taken[t.p], ids = X.offer || avail(X, t.p).sort((a, b) => 'WUBRG'.indexOf(P[a].col) - 'WUBRG'.indexOf(P[b].col) || P[a].name.localeCompare(P[b].name));
-  const verb = t.k === 'ban' ? 'streicht ein Pack' : `wählt Pack ${mine.length + 1} von 2`;
-  let h = free ? `<div class="chips" style="padding:0 0 12px">${X.names.map((n, i) => `<button class="chip ${i === X.who ? 'on' : ''}" data-a="dwho" data-n="${i}">${esc(n)} ${X.taken[i].length}/2</button>`).join('')}</div>` : '';
-  h += `<div class="turn" aria-live="polite"><b>${esc(X.names[t.p])} ${full ? 'ist fertig' : verb}</b>${mine.length ? 'Bisher: ' + esc(deckName(mine)) : t.k === 'ban' ? 'Das Pack ist für alle raus.' : 'Tippe ein Pack an, um die Karten zu sehen.'}${free ? '' : `<div class="order">${X.turns.map((u, i) => `<span class="${i < X.step ? 'past' : i === X.step ? 'now' : ''}">${esc(X.names[u.p])}</span>`).join('')}</div>`}</div>`;
-  if (full) h += `<div class="list">${mine.map(i => `<div class="row">${pip(P[i])}<span class="t">${esc(P[i].name)}</span><button class="act" data-a="dgive" data-id="${i}" style="min-height:44px">Zurücklegen</button></div>`).join('')}</div>`;
-  else if (X.offer) h += `<div class="offers">${ids.map((i, k) => tile(P[i], 'dsee', '', `animation-delay:${k * 110}ms`)).join('')}</div>`;
-  else h += `<div class="grid g3">${ids.map(i => tile(P[i], 'dsee')).join('')}</div>`;
+  const verb = full ? 'ist fertig' : t.k === 'ban' ? 'streicht ein Pack' : `wählt Pack ${mine.length + 1} von 2`;
+  const hint = mine.length ? 'Bisher: ' + esc(deckName(mine)) : t.k === 'ban' ? 'Das Pack ist für alle raus.' : 'Tippe ein Pack an, um die Karten zu sehen.';
+  const order = free ? '' : `<div class="order">${X.turns.map((u, i) => `<span class="${i < X.step ? 'past' : i === X.step ? 'now' : ''}">${esc(X.names[u.p])}</span>`).join('')}</div>`;
+  let h = `<div class="turn" aria-live="polite"><b>${esc(X.names[t.p])} ${verb}</b>${hint}${order}</div>`;
+  if (free && X.names.length > 4) h = `<div class="hchips" role="radiogroup" aria-label="Spieler">${X.names.map((n, i) => `<button role="radio" aria-checked="${i === X.who}" class="chip ${i === X.who ? 'on' : ''}" data-a="dwho" data-n="${i}">${esc(n)} ${X.taken[i].length}/2</button>`).join('')}</div>` + h;
+  else if (free) h = `<div class="seg top" role="radiogroup" aria-label="Spieler" style="--n:${X.names.length};--i:${X.who}">${X.names.map((n, i) => `<button role="radio" aria-checked="${i === X.who}" class="${i === X.who ? 'on' : ''}" data-a="dwho" data-n="${i}"><span>${esc(n)} ${X.taken[i].length}/2</span></button>`).join('')}</div>` + h;
+  if (full) h += list(mine.map(i => `<div class="row">${pip(P[i])}<span class="t">${esc(P[i].name)}</span><button class="link" data-a="dgive" data-id="${i}">Zurücklegen</button></div>`));
+  else h += `<div class="${X.offer ? 'offers' : 'grid g3'}">${ids.map(i => tile(P[i], 'dsee')).join('')}</div>`;
   if (X.bans.length) h += `<p class="gf">Gestrichen: ${X.bans.map(i => esc(P[i].name)).join(', ')}</p>`;
-  return { title: MODES.find(m => m[0] === X.mode)[1], right: undo, html: h };
+  return { title: modeOf(X.mode)[1], right: X.undo.length ? `<button data-a="dundo" aria-label="Letzte Wahl zurücknehmen">${ic('undo', 24)}</button>` : '', html: h };
 };
 A.dwho = d => { X.who = +d.n; saveX(); refresh(); };
-A.dsee = ({ id }) => { const ban = !X.turns.length ? 0 : X.turns[X.step].k === 'ban', who = X.names[X.turns.length ? X.turns[X.step].p : X.who]; sheet(P[id].name, () => `${hero(P[id])}<div class="btns" style="margin-top:12px"><button class="btn" data-a="dtake" data-id="${id}">${ban ? 'Streichen' : `Für ${esc(who)} nehmen`}</button></div>${P[id].open ? '<p class="gf">Bei diesem Pack ist die Variante noch nicht zugeordnet, deshalb fehlt die Kartenliste.</p>' : cardLists(P[id])}`); };
+const openHint = '<p class="gf">Bei diesem Pack ist die Variante noch nicht zugeordnet, deshalb fehlt die Kartenliste.</p>';
+A.dsee = ({ id }) => {
+  const ban = X.turns.length && X.turns[X.step].k === 'ban', who = X.names[X.turns.length ? X.turns[X.step].p : X.who];
+  sheet(P[id].name, () => `${hero(P[id])}${btn(ban ? 'Streichen' : `Für ${esc(who)} nehmen`, 'dtake', { d: { id } })}${P[id].open ? openHint : cardLists(P[id])}`, { cancel: true });
+};
 const snap = () => { X.undo.push(JSON.stringify([X.step, X.offer, X.taken, X.bans, X.who])); };
 A.dtake = ({ id }) => {
   const free = X.mode === 'free', t = free ? { p: X.who, k: 'pick' } : X.turns[X.step];
@@ -105,7 +117,7 @@ A.dtake = ({ id }) => {
 A.dgive = ({ id }) => { snap(); X.taken[X.who] = X.taken[X.who].filter(i => i !== id); saveX(); refresh(); };
 A.dundo = () => { [X.step, X.offer, X.taken, X.bans, X.who] = JSON.parse(X.undo.pop()); saveX(); refresh(); };
 const logDeal = (id, ns, pk) => addLog({ id: 'd' + id, at: Date.now(), k: 'd', ns, pk: pk.map(a => [...a]) });
-function redealAs(d) { const o = shuffle(d.names.map((_, i) => i)); X = { ...d, id: uid(), at: Date.now(), mode: 'random', pool: d.src === 'cube' ? inPool() : d.pool || Object.keys(P).filter(i => P[i].set === d.src && !P[i].open), taken: d.names.map(() => []), bans: [] }; if (uniq(X.pool, X.noDup) < o.length * 2) { X = null; return toast('Dafür sind nicht mehr genug Packs da.'); } X.old = olds(X.names, Math.max(1, X.rep || 0)); if (tab !== 'draft') { keep(); tab = 'draft'; ls.set('tab', tab); } dealRandom(X, [...o, ...o.reverse()]); finishDraft(); }
+function redealAs(d) { closeSheet(); const o = shuffle(d.names.map((_, i) => i)), x = { ...d, id: uid(), at: Date.now(), mode: 'random', pool: d.src === 'cube' ? inPool() : d.pool || Object.keys(P).filter(i => P[i].set === d.src && !P[i].open), taken: d.names.map(() => []), bans: [] }; if (uniq(x.pool, x.noDup) < o.length * 2) return toast('Dafür sind nicht mehr genug Packs da.'); X = x; X.old = olds(X.names, Math.max(1, X.rep || 0)); if (tab !== 'draft') { keep(); setTab('draft'); } dealRandom(X, [...o, ...o.reverse()]); finishDraft(); }
 function finishDraft() {
   const d = { id: X.id, at: X.at, mode: X.mode, names: X.names, taken: X.taken, src: X.src, noDup: X.noDup, diff: X.diff, rep: X.rep, repM: X.repM, pool: X.pool };
   S.play.drafts = [d, ...S.play.drafts.filter(x => x.id !== d.id)].slice(0, 20); X = null; saveX(); save('play'); closeSheet();
@@ -117,8 +129,8 @@ let DW = null;
 const drawDeal = d => draw(d.names.flatMap((n, p) => d.taken[p].map((id, k) => [p, id, `zieht Pack ${k + 1} von ${d.taken[p].length}`])), d.names, 'Zu den Decks');
 const mixing = () => `<div class="dwm" role="status"><span class="dwk">${'<i><i class="ss ss-jmp" aria-hidden="true"></i></i>'.repeat(3)}</span><b>Mischen und ziehen …</b></div>`;
 const eager = p => face(p).replace('loading="lazy"', '');
-function drawBox(html) { $('#draw')?.remove(); const e = document.createElement('div'); e.id = 'draw'; e.innerHTML = html; document.body.append(e); $('#app').inert = true; return e; }
-function drawOff() { DW = null; $('#draw')?.remove(); $('#app').inert = false; }
+function drawBox(html) { $('#draw')?.remove(); const e = document.createElement('div'); e.id = 'draw'; e.innerHTML = html; document.body.append(e); setInert(); return e; }
+function drawOff() { DW = null; $('#draw')?.remove(); setInert(); }
 // mindestens 0,9 s mischen und dabei die Bilder vorladen, höchstens 2 s auf das erste warten
 async function mix(ids) {
   const e = drawBox(mixing()), pre = ids.map(i => { const u = eager(P[i]).match(/<img src="([^"]+)"/)?.[1]; if (!u) return null; const m = new Image(); m.src = u; return m.decode().catch(() => { }); });
@@ -132,27 +144,29 @@ function drawShow() {
 }
 A.dwnext = () => { if (!DW || performance.now() - DW.t < 250) return; if (++DW.i < DW.list.length) drawShow(); else drawOff(); }; // kurze Sperre gegen Doppeltippen
 A.dwskip = drawOff;
-A.dwsee = () => { const q = P[DW.list[DW.i][1]]; sheet(q.name, () => `${hero(q)}${q.open ? '<p class="gf">Bei diesem Pack ist die Variante noch nicht zugeordnet, deshalb fehlt die Kartenliste.</p>' : cardLists(q)}`); };
+A.dwsee = () => { const q = P[DW.list[DW.i][1]]; sheet(q.name, () => `${hero(q)}${q.open ? openHint : cardLists(q)}`); };
 // „Eins aus drei“: mischen, dann ploppen die drei Packs auf der Seite auf
 async function popOffer() { if (await mix(X.offer)) { drawOff(); $('#page .offers')?.classList.add('pop3'); } }
 A.dopen = ({ id }) => go('dres', { id });
 V.dres = ({ id }) => {
-  const d = S.play.drafts.find(x => x.id === id); if (!d) return { title: 'Ergebnis', html: '<div class="empty">Nicht gefunden.</div>' };
-  return { title: 'Decks', html: `${d.names.map((n, i) => `<div class="gh" style="${i ? '' : 'padding-top:8px'}"><span style="font:700 22px/1.2 var(--disp);color:var(--ink)">${esc(n)}</span></div><div class="grid" style="margin-bottom:10px">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="empty">Gelöschtes Pack</div>').join('')}</div><div class="list"><button class="row act" data-a="split" data-x="${d.taken[i][0]}" data-y="${d.taken[i][1]}">Nach dem Spiel auseinandersortieren</button></div>`).join('')}
-  ${d.mode === 'random' ? `<div class="btns"><button class="btn sec" data-a="dagain" data-id="${id}">Neu auslosen</button></div>` : ''}<div class="btns cta"><button class="btn" data-a="dplay" data-id="${id}">Losspielen</button></div>` };
+  const d = S.play.drafts.find(x => x.id === id); if (!d) return { title: 'Decks', html: empty('draft', 'Nicht gefunden', 'Dieser Draft ist nicht mehr gespeichert.') };
+  const deck = (n, i) => `<h2 class="gh big">${esc(n)}</h2><div class="grid">${d.taken[i].map(k => P[k] ? tile(P[k], 'pack') : '<div class="gf">Gelöschtes Pack</div>').join('')}</div>${btns(btn('Nach dem Spiel sortieren', 'split', { d: { x: d.taken[i][0], y: d.taken[i][1] }, art: 'sec' }))}`;
+  return { title: 'Decks', right: d.mode === 'random' ? `<button data-a="dagain" data-id="${id}" aria-label="Neu auslosen">${ic('dice')}</button>` : '', html: d.names.map(deck).join('') + cta(btn('Losspielen', 'dplay', { d: { id } })) };
 };
-const pair = ids => ids?.length ? `<span class="pair">${ids.map(i => P[i] ? `<span class="mini">${face(P[i])}</span>` : '').join('')}</span>` : '';
+const pair = ids => ids?.length ? `<span class="pair">${ids.map(i => P[i] ? `<span class="pface">${face(P[i])}</span>` : '').join('')}</span>` : '';
 const packCols = d => d.taken.reduce((used, ids, i) => { const c = [...ids.map(k => P[k]?.col || '').join(''), ...CK].find(c => !used.includes(c)); used.push(c); return used; }, []);
 // Losspielen: Einzelspiel oder Turnier
 A.dplay = ({ id }) => {
   const n = S.play.drafts.find(x => x.id === id).names.length; if (n > 4) return A.tnew({ id });
-  const o = (a, t, sub, bo) => `<button class="row" data-a="${a}" data-id="${id}" data-bo="${bo || 1}"><span class="t">${t}<small>${sub}</small></span>${chev}</button>`;
-  sheet('Losspielen', () => `<div class="gh">Einzelspiel</div><div class="list">${n === 2 ? o('dgame', 'Best of 1', 'Ein Spiel entscheidet', 1) + o('dgame', 'Best of 3', 'Wer zuerst zwei Spiele gewinnt', 3) : o('dgame', 'Eine Partie', 'Alle ' + n + ' spielen gegeneinander')}</div><div class="gh">Mehrere Runden</div><div class="list">${o('tnew', 'Turnier', n === 2 ? 'Duell über mehrere Runden' : 'Jeder gegen jeden oder K.-o.')}</div>`, 'Abbrechen');
+  const o = (a, text, sub, bo = 1) => row({ a, d: { id, bo }, text, sub, nav: 1 });
+  sheet('Losspielen', () => `${gh('Einzelspiel')}${list(n === 2 ? [o('dgame', 'Best of 1', 'Ein Spiel entscheidet'), o('dgame', 'Best of 3', 'Wer zuerst zwei Spiele gewinnt', 3)] : o('dgame', 'Eine Partie', `Alle ${n} spielen gegeneinander`))}
+  ${gh('Mehrere Runden')}${list(o('tnew', 'Turnier', n === 2 ? 'Duell über mehrere Runden' : 'Jeder gegen jeden oder K.-o.'))}`, { cancel: true });
 };
 A.dgame = ({ id, bo }) => { closeSheet(); const d = S.play.drafts.find(x => x.id === id); startGame({ names: d.names, start: 20, cmd: false, col: packCols(d), pk: d.taken, draft: id, js: true, ser: d.names.length === 2 ? series(+bo) : null }); };
-A.dagain = ({ id }) => {
+A.dagain = ({ id }) => ask('Neu auslosen?', 'Alle Spieler bekommen neue Packs. Die jetzigen Decks werden ersetzt.', 'Auslosen', () => dealAgain(id), false);
+function dealAgain(id) {
   const d = S.play.drafts.find(x => x.id === id), n = d.names.length, o = shuffle([...Array(n).keys()]), x = { ...d, pool: (d.pool || inPool()).filter(i => P[i] && (P[i].set !== 'custom' || S.col.own[i])), bans: [], taken: d.names.map(() => []), old: olds(d.names, d.rep || 0, 'd' + id) };
   if (uniq(x.pool, x.noDup) < n * 2) return toast('Dafür sind nicht mehr genug Packs da.');
   dealRandom(x, [...o, ...o.reverse()]); d.taken = x.taken; save('play'); logDeal(id, d.names, d.taken); refresh(); $('#page').scrollTop = 0; drawDeal(d);
-};
+}
 
